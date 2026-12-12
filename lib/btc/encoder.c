@@ -87,3 +87,49 @@ int *bitMap(const unsigned char *pixels, int imageWidth, int imageHeight,
 
     return bitmap;
 }
+
+int lowHighValues(const int *bitmap, int blockWidth, int imageWidth,
+                  int pixelCount, const unsigned char *blockStart,
+                  int *highValue, int *lowValue) {
+    if (bitmap == NULL || highValue == NULL || lowValue == NULL ||
+        !validBlock(blockWidth, imageWidth, pixelCount, blockStart)) {
+        return 0;
+    }
+
+    unsigned long long highSum = 0;
+    unsigned long long lowSum = 0;
+    int highCount = 0;
+
+    const unsigned char *pixelRow = blockStart;
+    const int *bitmapRow = bitmap;
+    for (int row = 0; row < blockWidth; ++row) {
+        for (int col = 0; col < blockWidth; ++col) {
+            if (bitmapRow[col] == 1) {
+                highSum += pixelRow[col];
+                ++highCount;
+            } else if (bitmapRow[col] == 0) {
+                lowSum += pixelRow[col];
+            } else {
+                return 0;
+            }
+        }
+        if (row + 1 < blockWidth) {
+            pixelRow += imageWidth;
+            bitmapRow += imageWidth;
+        }
+    }
+
+    if (highCount == 0 || highCount == pixelCount) {
+        unsigned long long sum = highSum + lowSum;
+        int mean = (int)((sum + pixelCount / 2) / pixelCount);
+        *highValue = mean;
+        *lowValue = mean;
+        return 1;
+    }
+
+    int lowCount = pixelCount - highCount;
+    *highValue = (int)((highSum + highCount / 2) / highCount);
+    *lowValue = (int)((lowSum + lowCount / 2) / lowCount);
+
+    return 1;
+}
