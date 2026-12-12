@@ -34,3 +34,27 @@ static int validDimensions(uint32_t width, uint32_t height,
     return width == height && supportedImageSide(width) &&
            validBlockWidth(blockWidth) && blockWidth <= width;
 }
+
+static int readBlock(FILE *file, BitStreamBlock *block, int pixelCount) {
+    unsigned char tones[2];
+    if (fread(tones, 1, sizeof(tones), file) != sizeof(tones)) {
+        return 0;
+    }
+
+    block->highValue = tones[0];
+    block->lowValue = tones[1];
+    block->bitmap = malloc((size_t)pixelCount * sizeof(*block->bitmap));
+    if (block->bitmap == NULL) {
+        return 0;
+    }
+
+    unsigned char packedByte = 0;
+    for (int i = 0; i < pixelCount; ++i) {
+        if (i % 8 == 0 && fread(&packedByte, 1, 1, file) != 1) {
+            return 0;
+        }
+        block->bitmap[i] = (packedByte >> (7 - i % 8)) & 1;
+    }
+
+    return 1;
+}
