@@ -3,4 +3,6 @@
 
 #include "../pgm/pgm.h"
 
+double calculateMSE(const struct pgm *original, const struct pgm *reconstructed);
+
 #endif
