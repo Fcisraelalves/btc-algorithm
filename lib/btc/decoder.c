@@ -76,3 +76,66 @@ void freeBitStream(BitStream *stream) {
     free(stream->blocks);
     *stream = (BitStream){0};
 }
+
+
+int readBitStream(const char *filename, BitStream *stream) {
+    if (filename == NULL || stream == NULL) {
+        return 0;
+    }
+    *stream = (BitStream){0};
+
+    FILE *file = fopen(filename, "rb");
+    if (file == NULL) {
+        return 0;
+    }
+
+    unsigned char magic[4];
+    const unsigned char expectedMagic[4] = {'A', 'M', 'B', 'T'};
+    uint32_t width;
+    uint32_t height;
+    uint32_t blockWidth;
+    if (fread(magic, 1, sizeof(magic), file) != sizeof(magic) ||
+        memcmp(magic, expectedMagic, sizeof(magic)) != 0 ||
+        !readUint32(file, &width) || !readUint32(file, &height) ||
+        !readUint32(file, &blockWidth)) {
+        fclose(file);
+        return 0;
+    }
+
+    if (!validDimensions(width, height, blockWidth)) {
+        fclose(file);
+        return 0;
+    }
+
+    stream->imageWidth = (int)width;
+    stream->imageHeight = (int)height;
+    stream->blockWidth = (int)blockWidth;
+    stream->blocksPerRow = stream->imageWidth / stream->blockWidth;
+    stream->blocksPerColumn = stream->imageHeight / stream->blockWidth;
+
+    if (stream->blocksPerRow > INT_MAX / stream->blocksPerColumn) {
+        fclose(file);
+        *stream = (BitStream){0};
+        return 0;
+    }
+
+    int blockCount = stream->blocksPerRow * stream->blocksPerColumn;
+    int pixelCount = stream->blockWidth * stream->blockWidth;
+    stream->blocks = calloc((size_t)blockCount, sizeof(*stream->blocks));
+    if (stream->blocks == NULL) {
+        fclose(file);
+        *stream = (BitStream){0};
+        return 0;
+    }
+
+    for (int blockIndex = 0; blockIndex < blockCount; ++blockIndex) {
+        if (!readBlock(file, &stream->blocks[blockIndex], pixelCount)) {
+            fclose(file);
+            freeBitStream(stream);
+            return 0;
+        }
+    }
+
+    fclose(file);
+    return 1;
+}
