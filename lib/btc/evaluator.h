@@ -7,8 +7,10 @@ double calculateMSE(const struct pgm *original, const struct pgm *reconstructed)
 
 double calculatePSNR(double mse);
 
+double calculateBPP(const char *bitstreamFilename, int imageWidth, int imageHeight);
+
 long bitstreamFileSize(const char *bitstreamFilename);
 
-double calculateBPP(const char *bitstreamFilename, int imageWidth, int imageHeight);
+int appendResultsCSV(const char *csvFilename, const char *imageName, int imageWidth, int imageHeight, long bytes, double bpp, double mse, double psnr, int blockWidth);
 
 #endif
