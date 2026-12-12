@@ -139,3 +139,79 @@ int readBitStream(const char *filename, BitStream *stream) {
     fclose(file);
     return 1;
 }
+
+
+static int validBitStreamGeometry(const BitStream *stream) {
+    if (stream == NULL || stream->blocks == NULL ||
+        stream->imageWidth != stream->imageHeight ||
+        !supportedImageSide((uint32_t)stream->imageWidth) ||
+        stream->blockWidth < 4 ||
+        !validBlockWidth((uint32_t)stream->blockWidth) ||
+        stream->blockWidth > stream->imageWidth) {
+        return 0;
+    }
+
+    int blocksPerRow = stream->imageWidth / stream->blockWidth;
+    int blocksPerColumn = stream->imageHeight / stream->blockWidth;
+    return blocksPerRow == stream->blocksPerRow &&
+           blocksPerColumn == stream->blocksPerColumn;
+}
+
+
+static int validBlockBitmaps(const BitStream *stream) {
+    int blockCount = stream->blocksPerRow * stream->blocksPerColumn;
+    int pixelsPerBlock = stream->blockWidth * stream->blockWidth;
+
+    for (int blockIndex = 0; blockIndex < blockCount; ++blockIndex) {
+        const int *bitmap = stream->blocks[blockIndex].bitmap;
+        if (bitmap == NULL) {
+            return 0;
+        }
+        for (int i = 0; i < pixelsPerBlock; ++i) {
+            if (bitmap[i] != 0 && bitmap[i] != 1) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+
+int decodeBitStream(const BitStream *stream, struct pgm *image) {
+    if (image == NULL || !validBitStreamGeometry(stream) ||
+        !validBlockBitmaps(stream)) {
+        return 0;
+    }
+
+    int blocksPerRow = stream->imageWidth / stream->blockWidth;
+    int blockCount = stream->blocksPerRow * stream->blocksPerColumn;
+    int imagePixelCount = stream->imageWidth * stream->imageHeight;
+
+    unsigned char *pixels = malloc((size_t)imagePixelCount * sizeof(*pixels));
+    if (pixels == NULL) {
+        return 0;
+    }
+
+    for (int blockIndex = 0; blockIndex < blockCount; ++blockIndex) {
+        int blockX = (blockIndex % blocksPerRow) * stream->blockWidth;
+        int blockY = (blockIndex / blocksPerRow) * stream->blockWidth;
+        const BitStreamBlock *block = &stream->blocks[blockIndex];
+
+        for (int row = 0; row < stream->blockWidth; ++row) {
+            for (int col = 0; col < stream->blockWidth; ++col) {
+                int blockPixel = row * stream->blockWidth + col;
+                int imagePixel = (blockY + row) * stream->imageWidth + blockX + col;
+                pixels[imagePixel] = block->bitmap[blockPixel]
+                    ? block->highValue
+                    : block->lowValue;
+            }
+        }
+    }
+
+    image->tipo = 5;
+    image->c = stream->imageWidth;
+    image->r = stream->imageHeight;
+    image->mv = 255;
+    image->pData = pixels;
+    return 1;
+}
