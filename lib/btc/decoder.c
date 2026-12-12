@@ -35,6 +35,7 @@ static int validDimensions(uint32_t width, uint32_t height,
            validBlockWidth(blockWidth) && blockWidth <= width;
 }
 
+
 static int readBlock(FILE *file, BitStreamBlock *block, int pixelCount) {
     unsigned char tones[2];
     if (fread(tones, 1, sizeof(tones), file) != sizeof(tones)) {
@@ -57,4 +58,21 @@ static int readBlock(FILE *file, BitStreamBlock *block, int pixelCount) {
     }
 
     return 1;
+}
+
+
+void freeBitStream(BitStream *stream) {
+    if (stream == NULL) {
+        return;
+    }
+
+    if (stream->blocks != NULL && stream->blocksPerRow > 0 &&
+        stream->blocksPerColumn > 0) {
+        int blockCount = stream->blocksPerRow * stream->blocksPerColumn;
+        for (int i = 0; i < blockCount; ++i) {
+            free(stream->blocks[i].bitmap);
+        }
+    }
+    free(stream->blocks);
+    *stream = (BitStream){0};
 }
