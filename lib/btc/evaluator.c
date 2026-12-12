@@ -31,3 +31,23 @@ double calculatePSNR(double mse) {
 
     return 10.0 * log10((255.0 * 255.0) / mse);
 }
+
+long bitstreamFileSize(const char *bitstreamFilename) {
+    if (bitstreamFilename == NULL) {
+        return -1L;
+    }
+
+    FILE *file = fopen(bitstreamFilename, "rb");
+    if (file == NULL) {
+        return -1L;
+    }
+
+    if (fseek(file, 0, SEEK_END) != 0) {
+        fclose(file);
+        return -1L;
+    }
+
+    long fileSize = ftell(file);
+    fclose(file);
+    return fileSize;
+}
