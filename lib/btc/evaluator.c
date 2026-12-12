@@ -51,3 +51,18 @@ long bitstreamFileSize(const char *bitstreamFilename) {
     fclose(file);
     return fileSize;
 }
+
+double calculateBPP(const char *bitstreamFilename, int imageWidth,
+                    int imageHeight) {
+    if (bitstreamFilename == NULL || imageWidth <= 0 || imageHeight <= 0) {
+        return -1.0;
+    }
+
+    long fileSize = bitstreamFileSize(bitstreamFilename);
+    if (fileSize < 0) {
+        return -1.0;
+    }
+
+    double pixelCount = (double)imageWidth * (double)imageHeight;
+    return 8.0 * (double)fileSize / pixelCount;
+}

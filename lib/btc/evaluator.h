@@ -9,4 +9,6 @@ double calculatePSNR(double mse);
 
 long bitstreamFileSize(const char *bitstreamFilename);
 
+double calculateBPP(const char *bitstreamFilename, int imageWidth, int imageHeight);
+
 #endif
