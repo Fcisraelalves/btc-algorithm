@@ -19,3 +19,18 @@ static int readUint32(FILE *file, uint32_t *value) {
              ((uint32_t)bytes[3] << 24);
     return 1;
 }
+
+
+static int supportedImageSide(uint32_t side) {
+    return side == 128 || side == 256 || side == 512 || side == 1024;
+}
+
+static int validBlockWidth(uint32_t blockWidth) {
+    return blockWidth >= 4 && (blockWidth & (blockWidth - 1)) == 0;
+}
+
+static int validDimensions(uint32_t width, uint32_t height,
+                           uint32_t blockWidth) {
+    return width == height && supportedImageSide(width) &&
+           validBlockWidth(blockWidth) && blockWidth <= width;
+}
