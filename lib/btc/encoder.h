@@ -4,3 +4,6 @@
 #include "bitstream.h"
 
 #endif
+
+double meanBlock(const unsigned char *pixels, int blockWidth, int imageWidth,
+                 int pixelCount, const unsigned char *blockStart);
