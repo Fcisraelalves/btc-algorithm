@@ -54,3 +54,36 @@ double meanBlock(const unsigned char *pixels, int blockWidth, int imageWidth,
 
     return (double)sum / pixelCount;
 }
+
+
+int *bitMap(const unsigned char *pixels, int imageWidth, int imageHeight,
+            int blockWidth) {
+    if (!validImage(pixels, imageWidth, imageHeight, blockWidth)) {
+        return NULL;
+    }
+
+    int pixelCount = blockWidth * blockWidth;
+    int imagePixelCount = imageWidth * imageHeight;
+    int *bitmap = NULL;
+    if (!alocateMemory(imagePixelCount, 1, &bitmap)) {
+        return NULL;
+    }
+
+    for (int blockY = 0; blockY < imageHeight; blockY += blockWidth) {
+        for (int blockX = 0; blockX < imageWidth; blockX += blockWidth) {
+            const unsigned char *blockStart = pixels + blockY * imageWidth + blockX;
+            double mean = meanBlock(pixels, blockWidth, imageWidth,
+                                    pixelCount, blockStart);
+
+            for (int row = 0; row < blockWidth; ++row) {
+                const unsigned char *pixelRow = blockStart + row * imageWidth;
+                int *bitmapRow = bitmap + (blockY + row) * imageWidth + blockX;
+                for (int col = 0; col < blockWidth; ++col) {
+                    bitmapRow[col] = pixelRow[col] >= mean ? 1 : 0;
+                }
+            }
+        }
+    }
+
+    return bitmap;
+}

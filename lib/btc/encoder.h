@@ -7,3 +7,6 @@
 
 double meanBlock(const unsigned char *pixels, int blockWidth, int imageWidth,
                  int pixelCount, const unsigned char *blockStart);
+
+int *bitMap(const unsigned char *pixels, int imageWidth, int imageHeight,
+            int blockWidth);
