@@ -2,3 +2,11 @@
 *.e
 
 
+
+# Arquivos gerados pelo build e pela execução em lote
+/main
+/encoder
+/decoder
+/avaliador
+/output/
+/resultados.csv
