@@ -2,6 +2,7 @@
 #include "../useful/memory.h"
 
 #include <limits.h>
+#include <stdint.h>
 #include <stdio.h>
 
 static int validBlock(int blockWidth, int imageWidth, int pixelCount,
@@ -20,6 +21,9 @@ static int validImageSide(int imageSide) {
            imageSide == 512 || imageSide == 1024;
 }
 
+static int validBlockWidth(int blockWidth) {
+    return blockWidth >= 4 && (blockWidth & (blockWidth - 1)) == 0;
+}
 
 static int validImage(const unsigned char *pixels, int imageWidth,
                       int imageHeight, int blockWidth) {
@@ -32,7 +36,6 @@ static int validImage(const unsigned char *pixels, int imageWidth,
     }
     return 1;
 }
-
 
 double meanBlock(const unsigned char *pixels, int blockWidth, int imageWidth,
                  int pixelCount, const unsigned char *blockStart) {
@@ -54,7 +57,6 @@ double meanBlock(const unsigned char *pixels, int blockWidth, int imageWidth,
 
     return (double)sum / pixelCount;
 }
-
 
 int *bitMap(const unsigned char *pixels, int imageWidth, int imageHeight,
             int blockWidth) {
@@ -132,4 +134,97 @@ int lowHighValues(const int *bitmap, int blockWidth, int imageWidth,
     *lowValue = (int)((lowSum + lowCount / 2) / lowCount);
 
     return 1;
+}
+
+static int writeUint32(FILE *file, uint32_t value) {
+    unsigned char bytes[4] = {
+        (unsigned char)(value & 0xff),
+        (unsigned char)((value >> 8) & 0xff),
+        (unsigned char)((value >> 16) & 0xff),
+        (unsigned char)((value >> 24) & 0xff)
+    };
+    return fwrite(bytes, 1, sizeof(bytes), file) == sizeof(bytes);
+}
+
+static int writeBlockBitmap(FILE *file, const int *bitmap, int blockWidth,
+                            int imageWidth, int blockX, int blockY) {
+    unsigned char packedByte = 0;
+    int bitPosition = 0;
+
+    for (int row = 0; row < blockWidth; ++row) {
+        const int *mapPixel = bitmap + (blockY + row) * imageWidth + blockX;
+        for (int col = 0; col < blockWidth; ++col) {
+            packedByte |= (unsigned char)(mapPixel[col] << (7 - bitPosition));
+            ++bitPosition;
+            if (bitPosition == 8) {
+                if (fwrite(&packedByte, 1, 1, file) != 1) {
+                    return 0;
+                }
+                packedByte = 0;
+                bitPosition = 0;
+            }
+        }
+    }
+
+    return bitPosition == 0 || fwrite(&packedByte, 1, 1, file) == 1;
+}
+
+int saveBitStream(const char *filename, const unsigned char *pixels,
+                  const int *bitmap, int imageWidth, int imageHeight,
+                  int blockWidth) {
+    if (filename == NULL || bitmap == NULL ||
+        !validImage(pixels, imageWidth, imageHeight, blockWidth)) {
+        return 0;
+    }
+
+    for (int i = 0; i < imageWidth * imageHeight; ++i) {
+        if (bitmap[i] != 0 && bitmap[i] != 1) {
+            return 0;
+        }
+    }
+
+    FILE *file = fopen(filename, "wb");
+    if (file == NULL) {
+        return 0;
+    }
+
+    const unsigned char magic[4] = {'A', 'M', 'B', 'T'};
+    int success = fwrite(magic, 1, sizeof(magic), file) == sizeof(magic);
+    if (success) {
+        success = writeUint32(file, (uint32_t)imageWidth);
+    }
+    if (success) {
+        success = writeUint32(file, (uint32_t)imageHeight);
+    }
+    if (success) {
+        success = writeUint32(file, (uint32_t)blockWidth);
+    }
+    int pixelCount = blockWidth * blockWidth;
+
+    for (int blockY = 0; success && blockY < imageHeight; blockY += blockWidth) {
+        for (int blockX = 0; success && blockX < imageWidth; blockX += blockWidth) {
+            const unsigned char *blockStart = pixels + blockY * imageWidth + blockX;
+            const int *bitmapBlock = bitmap + blockY * imageWidth + blockX;
+            int highValue;
+            int lowValue;
+
+            success = lowHighValues(bitmapBlock, blockWidth, imageWidth,
+                                    pixelCount, blockStart,
+                                    &highValue, &lowValue);
+            if (success) {
+                unsigned char tones[2] = {
+                    (unsigned char)highValue,
+                    (unsigned char)lowValue
+                };
+                success = fwrite(tones, 1, sizeof(tones), file) == sizeof(tones) &&
+                          writeBlockBitmap(file, bitmap, blockWidth, imageWidth,
+                                           blockX, blockY);
+            }
+        }
+    }
+
+    if (fclose(file) != 0) {
+        success = 0;
+    }
+    return success;
 }
