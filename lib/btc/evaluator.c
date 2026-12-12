@@ -1,5 +1,6 @@
 #include "evaluator.h"
 #include <stdio.h>
+#include <math.h>
 
 double calculateMSE(const struct pgm *original, const struct pgm *reconstructed) {
     if (original == NULL || reconstructed == NULL ||
@@ -18,4 +19,15 @@ double calculateMSE(const struct pgm *original, const struct pgm *reconstructed)
     }
 
     return squaredErrorSum / (double)pixelCount;
+}
+
+double calculatePSNR(double mse) {
+    if (mse < 0.0 || isnan(mse)) {
+        return -1.0;
+    }
+    if (mse == 0.0) {
+        return INFINITY;
+    }
+
+    return 10.0 * log10((255.0 * 255.0) / mse);
 }

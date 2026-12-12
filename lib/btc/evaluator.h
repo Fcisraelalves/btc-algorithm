@@ -5,4 +5,6 @@
 
 double calculateMSE(const struct pgm *original, const struct pgm *reconstructed);
 
+double calculatePSNR(double mse);
+
 #endif
