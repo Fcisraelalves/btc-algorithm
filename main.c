@@ -24,7 +24,7 @@ typedef struct {
     double maximumBpp;
 } BatchMetrics;
 
-static int parseBlockWidth(const char *text, int *blockWidth) {
+int parseBlockWidth(const char *text, int *blockWidth) {
     char *end = NULL;
     long value = strtol(text, &end, 10);
     if (text[0] == '\0' || *end != '\0' || value <= 0 || value > INT_MAX) {
@@ -34,7 +34,7 @@ static int parseBlockWidth(const char *text, int *blockWidth) {
     return 1;
 }
 
-static int ensureDirectory(const char *path) {
+int ensureDirectory(const char *path) {
     if (mkdir(path, 0777) == 0) {
         return 1;
     }
@@ -45,7 +45,7 @@ static int ensureDirectory(const char *path) {
     return 0;
 }
 
-static int initializeResultsCSV(void) {
+int initializeResultsCSV(void) {
     FILE *file = fopen("resultados.csv", "w");
     if (file == NULL) {
         perror("resultados.csv");
@@ -60,9 +60,9 @@ static int initializeResultsCSV(void) {
     return success;
 }
 
-static int createOutputPaths(const char *filename, char *bitstreamPath,
-                             size_t bitstreamPathSize, char *imagePath,
-                             size_t imagePathSize) {
+int createOutputPaths(const char *filename, char *bitstreamPath,
+                      size_t bitstreamPathSize, char *imagePath,
+                      size_t imagePathSize) {
     const char *extension = strrchr(filename, '.');
     size_t stemLength = extension == NULL
         ? strlen(filename)
@@ -78,7 +78,7 @@ static int createOutputPaths(const char *filename, char *bitstreamPath,
            imageLength >= 0 && (size_t)imageLength < imagePathSize;
 }
 
-static void processImage(char *inputPath, const char *filename, void *context) {
+void processImage(char *inputPath, const char *filename, void *context) {
     BatchMetrics *metrics = context;
     struct pgm inputImage = {0};
     struct pgm reconstructedImage = {0};

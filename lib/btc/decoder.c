@@ -7,7 +7,7 @@
 #include <string.h>
 
 
-static int readUint32(FILE *file, uint32_t *value) {
+int readUint32(FILE *file, uint32_t *value) {
     unsigned char bytes[4];
     if (fread(bytes, 1, sizeof(bytes), file) != sizeof(bytes)) {
         return 0;
@@ -21,22 +21,22 @@ static int readUint32(FILE *file, uint32_t *value) {
 }
 
 
-static int supportedImageSide(uint32_t side) {
+int supportedImageSide(uint32_t side) {
     return side == 128 || side == 256 || side == 512 || side == 1024;
 }
 
-static int validBlockWidth(uint32_t blockWidth) {
+int validDecoderBlockWidth(uint32_t blockWidth) {
     return blockWidth >= 4 && (blockWidth & (blockWidth - 1)) == 0;
 }
 
-static int validDimensions(uint32_t width, uint32_t height,
-                           uint32_t blockWidth) {
+int validDimensions(uint32_t width, uint32_t height,
+                    uint32_t blockWidth) {
     return width == height && supportedImageSide(width) &&
-           validBlockWidth(blockWidth) && blockWidth <= width;
+           validDecoderBlockWidth(blockWidth) && blockWidth <= width;
 }
 
 
-static int readBlock(FILE *file, BitStreamBlock *block, int pixelCount) {
+int readBlock(FILE *file, BitStreamBlock *block, int pixelCount) {
     unsigned char tones[2];
     if (fread(tones, 1, sizeof(tones), file) != sizeof(tones)) {
         return 0;
@@ -141,12 +141,12 @@ int readBitStream(const char *filename, BitStream *stream) {
 }
 
 
-static int validBitStreamGeometry(const BitStream *stream) {
+int validBitStreamGeometry(const BitStream *stream) {
     if (stream == NULL || stream->blocks == NULL ||
         stream->imageWidth != stream->imageHeight ||
         !supportedImageSide((uint32_t)stream->imageWidth) ||
         stream->blockWidth < 4 ||
-        !validBlockWidth((uint32_t)stream->blockWidth) ||
+        !validDecoderBlockWidth((uint32_t)stream->blockWidth) ||
         stream->blockWidth > stream->imageWidth) {
         return 0;
     }
@@ -158,7 +158,7 @@ static int validBitStreamGeometry(const BitStream *stream) {
 }
 
 
-static int validBlockBitmaps(const BitStream *stream) {
+int validBlockBitmaps(const BitStream *stream) {
     int blockCount = stream->blocksPerRow * stream->blocksPerColumn;
     int pixelsPerBlock = stream->blockWidth * stream->blockWidth;
 
