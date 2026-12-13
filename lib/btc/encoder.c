@@ -146,6 +146,62 @@ int writeUint32(FILE *file, uint32_t value) {
     return fwrite(bytes, 1, sizeof(bytes), file) == sizeof(bytes);
 }
 
+
+typedef struct {
+    unsigned char byte;
+    int used;
+} BitWriter;
+
+static int writeBit(FILE *file, BitWriter *writer, int bit) {
+    writer->byte |= (unsigned char)(bit << (7 - writer->used));
+    if (++writer->used == 8) {
+        if (fputc(writer->byte, file) == EOF) {
+            return 0;
+        }
+        *writer = (BitWriter){0};
+    }
+    return 1;
+}
+
+static int writeBlock15(FILE *file, BitWriter *writer, const int *bitmapBlock,
+                        int blockWidth, int imageWidth, int high, int low) {
+    
+    int uniform = high == low;
+    int uniformBit = high != 0;
+    if (uniform) {
+        if (uniformBit) {
+            --low;
+        } else {
+            high = 1;
+        }
+    }
+    
+    int invert = high < low;
+    if (invert) {
+        int temp = high;
+        high = low;
+        low = temp;
+    }
+
+    unsigned int index = (unsigned int)high * (high - 1) / 2 + low;
+    for (int i = 14; i >= 0; --i) {
+        if (!writeBit(file, writer, (index >> i) & 1)) {
+            return 0;
+        }
+    }
+
+    for (int row = 0; row < blockWidth; ++row) {
+        const int *mapPixel = bitmapBlock + row * imageWidth;
+        for (int col = 0; col < blockWidth; ++col) {
+            int bit = uniform ? uniformBit : (mapPixel[col] ^ invert);
+            if (!writeBit(file, writer, bit)) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
 int writeBlockBitmap(FILE *file, const int *bitmap, int blockWidth,
                      int imageWidth, int blockX, int blockY) {
     unsigned char packedByte = 0;
@@ -188,6 +244,7 @@ int saveBitStream(const char *filename, const unsigned char *pixels,
         return 0;
     }
 
+    BitWriter writer = {0}; 
     const unsigned char magic[4] = {'A', 'M', 'B', 'T'};
     int success = fwrite(magic, 1, sizeof(magic), file) == sizeof(magic);
     if (success) {
@@ -212,19 +269,20 @@ int saveBitStream(const char *filename, const unsigned char *pixels,
                                     pixelCount, blockStart,
                                     &highValue, &lowValue);
             if (success) {
-                unsigned char tones[2] = {
-                    (unsigned char)highValue,
-                    (unsigned char)lowValue
-                };
-                success = fwrite(tones, 1, sizeof(tones), file) == sizeof(tones) &&
-                          writeBlockBitmap(file, bitmap, blockWidth, imageWidth,
-                                           blockX, blockY);
+        
+                success = writeBlock15(file, &writer, bitmapBlock, blockWidth,
+                                       imageWidth, highValue, lowValue);
             }
         }
+
+    if (success && writer.used != 0) {
+        success = fputc(writer.byte, file) != EOF;
     }
 
     if (fclose(file) != 0) {
         success = 0;
     }
+    
     return success;
 }
+
