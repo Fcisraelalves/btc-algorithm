@@ -1,3 +1,14 @@
+/************************************************************
+ * Alunos:
+ * Francisco Israel Alves Barbosa - 20261045050116
+ * Yudi Bezerra Barbosa - 20261045050400
+ * Natyellen França de Sousa - 20261045050264
+ * Maria Clara Damasceno Sales Melo - 20261045050477
+ * Avaliação 04: Trabalho Final
+ * 04.505.23 - 2026.2 - Prof. Daniel Ferreira
+ * Compilador: GCC 13.3.0
+ ************************************************************/
+
 #include "evaluator.h"
 #include <stdio.h>
 #include <math.h>
@@ -111,7 +122,7 @@ int appendResultsCSV(const char *csvFilename, const char *imageName,
     }
 
     int result = fprintf(file,
-                         "%s,%d,%d,%ld,%.4f,%.2f,%.2f,bloco=%d;bits=8\n",
+                         "%s,%d,%d,%ld,%.4f,%.2f,%.2f,bloco=%d;par_tons=15bits;filtros=gaussiano+nitidez\n",
                          imageName, imageWidth, imageHeight, bytes, bpp, mse,
                          psnr, blockWidth);
     int closeResult = fclose(file);

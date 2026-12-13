@@ -1,33 +1,21 @@
 .PHONY: all clean run
 
-all: main
+all: main encoder decoder avaliador
 
-main: main.o encoder.o decoder.o evaluator.o pgm.o dir.o ttime.o
-	gcc main.o encoder.o decoder.o evaluator.o pgm.o dir.o ttime.o -o main -lm
+main: main.c lib/btc/encoder.c lib/btc/decoder.c lib/btc/evaluator.c lib/pgm/pgm.c lib/pgm/filters.c lib/dir/read.c lib/dir/ttime.c lib/btc/encoder.h lib/btc/decoder.h lib/btc/evaluator.h lib/pgm/pgm.h lib/pgm/filters.h lib/dir/dir.h lib/dir/ttime.h
+	gcc main.c lib/btc/encoder.c lib/btc/decoder.c lib/btc/evaluator.c lib/pgm/pgm.c lib/pgm/filters.c lib/dir/read.c lib/dir/ttime.c -o main -lm
 
-main.o: main.c lib/btc/decoder.h lib/btc/encoder.h lib/btc/evaluator.h lib/dir/dir.h lib/dir/ttime.h
-	gcc -c main.c -o main.o
+encoder: encoder_main.c lib/btc/encoder.c lib/pgm/pgm.c lib/btc/encoder.h lib/pgm/pgm.h
+	gcc encoder_main.c lib/btc/encoder.c lib/pgm/pgm.c -o encoder
 
-encoder.o: lib/btc/encoder.c lib/btc/encoder.h lib/btc/bitstream.h
-	gcc -c lib/btc/encoder.c -o encoder.o
+decoder: decoder_main.c lib/btc/decoder.c lib/pgm/filters.c lib/pgm/pgm.c lib/btc/decoder.h lib/btc/bitstream.h lib/pgm/filters.h lib/pgm/pgm.h
+	gcc decoder_main.c lib/btc/decoder.c lib/pgm/filters.c lib/pgm/pgm.c -o decoder
 
-decoder.o: lib/btc/decoder.c lib/btc/decoder.h lib/btc/bitstream.h lib/pgm/pgm.h
-	gcc -c lib/btc/decoder.c -o decoder.o
-
-evaluator.o: lib/btc/evaluator.c lib/btc/evaluator.h lib/pgm/pgm.h
-	gcc -c lib/btc/evaluator.c -o evaluator.o
-
-pgm.o: lib/pgm/pgm.c lib/pgm/pgm.h
-	gcc -c lib/pgm/pgm.c -o pgm.o
-
-dir.o: lib/dir/read.c lib/dir/dir.h
-	gcc -c lib/dir/read.c -o dir.o
-
-ttime.o: lib/dir/ttime.c lib/dir/ttime.h
-	gcc -c lib/dir/ttime.c -o ttime.o
+avaliador: avaliador_main.c lib/btc/evaluator.c lib/btc/decoder.c lib/pgm/pgm.c lib/btc/evaluator.h lib/btc/decoder.h lib/btc/bitstream.h lib/pgm/pgm.h
+	gcc avaliador_main.c lib/btc/evaluator.c lib/btc/decoder.c lib/pgm/pgm.c -o avaliador -lm
 
 clean:
-	rm -f *.o main
+	rm -f main encoder decoder avaliador
 
 run: main
 	./main 4 pgm_images

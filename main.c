@@ -1,16 +1,26 @@
+/************************************************************
+ * Alunos:
+ * Francisco Israel Alves Barbosa - 20261045050116
+ * Yudi Bezerra Barbosa - 20261045050400
+ * Natyellen França de Sousa - 20261045050264
+ * Maria Clara Damasceno Sales Melo - 20261045050477
+ * Avaliação 04: Trabalho Final
+ * 04.505.23 - 2026.2 - Prof. Daniel Ferreira
+ * Compilador: GCC 13.3.0
+ ************************************************************/
+
 #include "lib/btc/decoder.h"
 #include "lib/btc/encoder.h"
 #include "lib/btc/evaluator.h"
 #include "lib/dir/dir.h"
 #include "lib/dir/ttime.h"
+#include "lib/pgm/filters.h"
 #include "lib/pgm/pgm.h"
 
-#include <errno.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 
 typedef struct {
     int blockWidth;
@@ -18,8 +28,6 @@ typedef struct {
     int failedCount;
     double mseSum;
     double psnrSum;
-    double squaredErrorSum;
-    double pixelCountSum;
     double bppSum;
     double maximumBpp;
 } BatchMetrics;
@@ -32,17 +40,6 @@ int parseBlockWidth(const char *text, int *blockWidth) {
     }
     *blockWidth = (int)value;
     return 1;
-}
-
-int ensureDirectory(const char *path) {
-    if (mkdir(path, 0777) == 0) {
-        return 1;
-    }
-    if (errno == EEXIST) {
-        return 1;
-    }
-    perror(path);
-    return 0;
 }
 
 int initializeResultsCSV(void) {
@@ -124,6 +121,18 @@ void processImage(char *inputPath, const char *filename, void *context) {
         goto cleanup;
     }
 
+    if (!smoothReconstructedImage(&reconstructedImage)) {
+        fprintf(stderr, "Não foi possível suavizar a reconstrução de %s.\n",
+                filename);
+        goto cleanup;
+    }
+
+    if (!sharpenReconstructedImage(&reconstructedImage)) {
+        fprintf(stderr, "Não foi possível aplicar nitidez à reconstrução de %s.\n",
+                filename);
+        goto cleanup;
+    }
+
     writePGMImage(&reconstructedImage, reconstructedPath);
 
     double mse = calculateMSE(&inputImage, &reconstructedImage);
@@ -143,11 +152,8 @@ void processImage(char *inputPath, const char *filename, void *context) {
 
     printf("%s: MSE=%.6f, PSNR=%.6f dB, bpp=%.6f\n",
            filename, mse, psnr, bpp);
-    double imagePixelCount = (double)inputImage.c * inputImage.r;
     metrics->mseSum += mse;
     metrics->psnrSum += psnr;
-    metrics->squaredErrorSum += mse * imagePixelCount;
-    metrics->pixelCountSum += imagePixelCount;
     metrics->bppSum += bpp;
     if (bpp > metrics->maximumBpp) {
         metrics->maximumBpp = bpp;
@@ -173,11 +179,6 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    if (!ensureDirectory("output") ||
-        !ensureDirectory("output/compressed") ||
-        !ensureDirectory("output/reconstructed")) {
-        return 1;
-    }
     if (!initializeResultsCSV()) {
         return 1;
     }
@@ -201,9 +202,6 @@ int main(int argc, char *argv[]) {
                metrics.mseSum / metrics.processedCount);
         printf("PSNR médio: %.6f dB\n",
                metrics.psnrSum / metrics.processedCount);
-        double globalMSE = metrics.squaredErrorSum / metrics.pixelCountSum;
-        printf("PSNR global (a partir do MSE global): %.6f dB\n",
-               calculatePSNR(globalMSE));
         printf("bpp médio: %.6f\n",
                metrics.bppSum / metrics.processedCount);
         printf("bpp máximo: %.6f\n", metrics.maximumBpp);
