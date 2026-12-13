@@ -37,6 +37,7 @@ int validImage(const unsigned char *pixels, int imageWidth,
     return 1;
 }
 
+
 double meanBlock(const unsigned char *pixels, int blockWidth, int imageWidth,
                  int pixelCount, const unsigned char *blockStart) {
     if (pixels == NULL || !validBlock(blockWidth, imageWidth, pixelCount,
@@ -90,6 +91,7 @@ int *bitMap(const unsigned char *pixels, int imageWidth, int imageHeight,
     return bitmap;
 }
 
+
 int lowHighValues(const int *bitmap, int blockWidth, int imageWidth,
                   int pixelCount, const unsigned char *blockStart,
                   int *highValue, int *lowValue) {
@@ -136,6 +138,7 @@ int lowHighValues(const int *bitmap, int blockWidth, int imageWidth,
     return 1;
 }
 
+
 int writeUint32(FILE *file, uint32_t value) {
     unsigned char bytes[4] = {
         (unsigned char)(value & 0xff),
@@ -144,6 +147,29 @@ int writeUint32(FILE *file, uint32_t value) {
         (unsigned char)((value >> 24) & 0xff)
     };
     return fwrite(bytes, 1, sizeof(bytes), file) == sizeof(bytes);
+}
+
+int writeBlockBitmap(FILE *file, const int *bitmap, int blockWidth,
+                     int imageWidth, int blockX, int blockY) {
+    unsigned char packedByte = 0;
+    int bitPosition = 0;
+
+    for (int row = 0; row < blockWidth; ++row) {
+        const int *mapPixel = bitmap + (blockY + row) * imageWidth + blockX;
+        for (int col = 0; col < blockWidth; ++col) {
+            packedByte |= (unsigned char)(mapPixel[col] << (7 - bitPosition));
+            ++bitPosition;
+            if (bitPosition == 8) {
+                if (fwrite(&packedByte, 1, 1, file) != 1) {
+                    return 0;
+                }
+                packedByte = 0;
+                bitPosition = 0;
+            }
+        }
+    }
+
+    return bitPosition == 0 || fwrite(&packedByte, 1, 1, file) == 1;
 }
 
 
@@ -165,7 +191,7 @@ static int writeBit(FILE *file, BitWriter *writer, int bit) {
 
 static int writeBlock15(FILE *file, BitWriter *writer, const int *bitmapBlock,
                         int blockWidth, int imageWidth, int high, int low) {
-    
+  
     int uniform = high == low;
     int uniformBit = high != 0;
     if (uniform) {
@@ -175,7 +201,7 @@ static int writeBlock15(FILE *file, BitWriter *writer, const int *bitmapBlock,
             high = 1;
         }
     }
-    
+
     int invert = high < low;
     if (invert) {
         int temp = high;
@@ -202,28 +228,6 @@ static int writeBlock15(FILE *file, BitWriter *writer, const int *bitmapBlock,
     return 1;
 }
 
-int writeBlockBitmap(FILE *file, const int *bitmap, int blockWidth,
-                     int imageWidth, int blockX, int blockY) {
-    unsigned char packedByte = 0;
-    int bitPosition = 0;
-
-    for (int row = 0; row < blockWidth; ++row) {
-        const int *mapPixel = bitmap + (blockY + row) * imageWidth + blockX;
-        for (int col = 0; col < blockWidth; ++col) {
-            packedByte |= (unsigned char)(mapPixel[col] << (7 - bitPosition));
-            ++bitPosition;
-            if (bitPosition == 8) {
-                if (fwrite(&packedByte, 1, 1, file) != 1) {
-                    return 0;
-                }
-                packedByte = 0;
-                bitPosition = 0;
-            }
-        }
-    }
-
-    return bitPosition == 0 || fwrite(&packedByte, 1, 1, file) == 1;
-}
 
 int saveBitStream(const char *filename, const unsigned char *pixels,
                   const int *bitmap, int imageWidth, int imageHeight,
@@ -269,12 +273,14 @@ int saveBitStream(const char *filename, const unsigned char *pixels,
                                     pixelCount, blockStart,
                                     &highValue, &lowValue);
             if (success) {
-        
+               
                 success = writeBlock15(file, &writer, bitmapBlock, blockWidth,
                                        imageWidth, highValue, lowValue);
             }
         }
+    }
 
+  
     if (success && writer.used != 0) {
         success = fputc(writer.byte, file) != EOF;
     }
@@ -282,7 +288,5 @@ int saveBitStream(const char *filename, const unsigned char *pixels,
     if (fclose(file) != 0) {
         success = 0;
     }
-    
     return success;
 }
-
