@@ -15,7 +15,7 @@ avaliador: avaliador_main.c lib/btc/evaluator.c lib/btc/decoder.c lib/pgm/pgm.c 
 	gcc avaliador_main.c lib/btc/evaluator.c lib/btc/decoder.c lib/pgm/pgm.c -o avaliador -lm
 
 clean:
-	rm -f main encoder decoder avaliador
+	rm -f main encoder decoder avaliador *.o
 
 run: main
 	./main 4 pgm_images
