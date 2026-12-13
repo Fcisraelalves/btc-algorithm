@@ -1,3 +1,14 @@
+/************************************************************
+ * Alunos:
+ * Francisco Israel Alves Barbosa - 20261045050116
+ * Yudi Bezerra Barbosa - 20261045050400
+ * Natyellen França de Sousa - 20261045050264
+ * Maria Clara Damasceno Sales Melo - 20261045050477
+ * Avaliação 04: Trabalho Final
+ * 04.505.23 - 2026.2 - Prof. Daniel Ferreira
+ * Compilador: GCC 13.3.0
+ ************************************************************/
+
 #include "encoder.h"
 
 #include <limits.h>
@@ -59,6 +70,63 @@ double meanBlock(const unsigned char *pixels, int blockWidth, int imageWidth,
     return (double)sum / pixelCount;
 }
 
+int bestBlockThreshold(const unsigned char *blockStart, int blockWidth,
+                       int imageWidth, int pixelCount) {
+    unsigned int histogram[256] = {0};
+    unsigned long long totalSum = 0;
+    unsigned long long totalSquaredSum = 0;
+
+    for (int row = 0; row < blockWidth; ++row) {
+        const unsigned char *pixelRow = blockStart + row * imageWidth;
+        for (int col = 0; col < blockWidth; ++col) {
+            unsigned int value = pixelRow[col];
+            ++histogram[value];
+            totalSum += value;
+            totalSquaredSum += value * value;
+        }
+    }
+
+    int bestThreshold = 0;
+    long long bestError = LLONG_MAX;
+    int lowCount = 0;
+    unsigned long long lowSum = 0;
+    unsigned long long lowSquaredSum = 0;
+
+    for (int threshold = 0; threshold <= 255; ++threshold) {
+        if (threshold > 0) {
+            unsigned int value = (unsigned int)(threshold - 1);
+            lowCount += (int)histogram[value];
+            lowSum += (unsigned long long)value * histogram[value];
+            lowSquaredSum += (unsigned long long)value * value * histogram[value];
+        }
+
+        int highCount = pixelCount - lowCount;
+        if (lowCount == 0 || highCount == 0) {
+            continue;
+        }
+
+        unsigned long long highSum = totalSum - lowSum;
+        unsigned long long highSquaredSum = totalSquaredSum - lowSquaredSum;
+        int lowTone = (int)((lowSum + lowCount / 2) / lowCount);
+        int highTone = (int)((highSum + highCount / 2) / highCount);
+
+        long long lowError = (long long)lowSquaredSum -
+            2LL * lowTone * (long long)lowSum +
+            (long long)lowCount * lowTone * lowTone;
+        long long highError = (long long)highSquaredSum -
+            2LL * highTone * (long long)highSum +
+            (long long)highCount * highTone * highTone;
+        long long error = lowError + highError;
+
+        if (error < bestError) {
+            bestError = error;
+            bestThreshold = threshold;
+        }
+    }
+
+    return bestThreshold;
+}
+
 int *bitMap(const unsigned char *pixels, int imageWidth, int imageHeight,
             int blockWidth) {
     if (!validImage(pixels, imageWidth, imageHeight, blockWidth)) {
@@ -75,14 +143,14 @@ int *bitMap(const unsigned char *pixels, int imageWidth, int imageHeight,
     for (int blockY = 0; blockY < imageHeight; blockY += blockWidth) {
         for (int blockX = 0; blockX < imageWidth; blockX += blockWidth) {
             const unsigned char *blockStart = pixels + blockY * imageWidth + blockX;
-            double mean = meanBlock(pixels, blockWidth, imageWidth,
-                                    pixelCount, blockStart);
+            int threshold = bestBlockThreshold(blockStart, blockWidth,
+                                               imageWidth, pixelCount);
 
             for (int row = 0; row < blockWidth; ++row) {
                 const unsigned char *pixelRow = blockStart + row * imageWidth;
                 int *bitmapRow = bitmap + (blockY + row) * imageWidth + blockX;
                 for (int col = 0; col < blockWidth; ++col) {
-                    bitmapRow[col] = pixelRow[col] >= mean ? 1 : 0;
+                    bitmapRow[col] = pixelRow[col] >= threshold ? 1 : 0;
                 }
             }
         }
