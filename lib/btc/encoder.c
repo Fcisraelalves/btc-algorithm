@@ -1,12 +1,12 @@
 #include "encoder.h"
-#include "../useful/memory.h"
 
 #include <limits.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <stdio.h>
 
-static int validBlock(int blockWidth, int imageWidth, int pixelCount,
-                      const unsigned char *blockStart) {
+int validBlock(int blockWidth, int imageWidth, int pixelCount,
+               const unsigned char *blockStart) {
     if (blockStart == NULL || blockWidth <= 0 || imageWidth < blockWidth) {
         return 0;
     }
@@ -16,22 +16,22 @@ static int validBlock(int blockWidth, int imageWidth, int pixelCount,
     return pixelCount == blockWidth * blockWidth;
 }
 
-static int validImageSide(int imageSide) {
+int validImageSide(int imageSide) {
     return imageSide == 128 || imageSide == 256 ||
            imageSide == 512 || imageSide == 1024;
 }
 
-static int validBlockWidth(int blockWidth) {
+int validEncoderBlockWidth(int blockWidth) {
     return blockWidth >= 4 && (blockWidth & (blockWidth - 1)) == 0;
 }
 
-static int validImage(const unsigned char *pixels, int imageWidth,
-                      int imageHeight, int blockWidth) {
+int validImage(const unsigned char *pixels, int imageWidth,
+               int imageHeight, int blockWidth) {
     if (pixels == NULL || imageWidth <= 0 || imageHeight <= 0 || blockWidth <= 0) {
         return 0;
     }
     if (imageWidth != imageHeight || !validImageSide(imageWidth) ||
-        !validBlockWidth(blockWidth) || blockWidth > imageWidth) {
+        !validEncoderBlockWidth(blockWidth) || blockWidth > imageWidth) {
         return 0;
     }
     return 1;
@@ -66,8 +66,8 @@ int *bitMap(const unsigned char *pixels, int imageWidth, int imageHeight,
 
     int pixelCount = blockWidth * blockWidth;
     int imagePixelCount = imageWidth * imageHeight;
-    int *bitmap = NULL;
-    if (!alocateMemory(imagePixelCount, 1, &bitmap)) {
+    int *bitmap = calloc((size_t)imagePixelCount, sizeof(*bitmap));
+    if (bitmap == NULL) {
         return NULL;
     }
 
@@ -136,7 +136,7 @@ int lowHighValues(const int *bitmap, int blockWidth, int imageWidth,
     return 1;
 }
 
-static int writeUint32(FILE *file, uint32_t value) {
+int writeUint32(FILE *file, uint32_t value) {
     unsigned char bytes[4] = {
         (unsigned char)(value & 0xff),
         (unsigned char)((value >> 8) & 0xff),
@@ -146,8 +146,8 @@ static int writeUint32(FILE *file, uint32_t value) {
     return fwrite(bytes, 1, sizeof(bytes), file) == sizeof(bytes);
 }
 
-static int writeBlockBitmap(FILE *file, const int *bitmap, int blockWidth,
-                            int imageWidth, int blockX, int blockY) {
+int writeBlockBitmap(FILE *file, const int *bitmap, int blockWidth,
+                     int imageWidth, int blockX, int blockY) {
     unsigned char packedByte = 0;
     int bitPosition = 0;
 
