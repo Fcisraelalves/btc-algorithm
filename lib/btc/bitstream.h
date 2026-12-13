@@ -12,21 +12,32 @@
 #ifndef BTC_BITSTREAM_H
 #define BTC_BITSTREAM_H
 
-typedef struct {
-    unsigned char highValue;
-    unsigned char lowValue;
-    int *bitmap;
-} BitStreamBlock;
+#include <stddef.h>
+
+#define HEADER_SIZE 16
+#define ROOT_BLOCK 16
+#define MIN_BLOCK 4
+#define PROBABILITY_ONE 4096
+
+typedef enum { ESTIMATE, ENCODE, DECODE } CoderMode;
 
 typedef struct {
-    int imageWidth;
-    int imageHeight;
-    int blockWidth;
-    int gaussianLevel;
-    int useSharpening;
-    int blocksPerRow;
-    int blocksPerColumn;
-    BitStreamBlock *blocks;
-} BitStream;
+    CoderMode mode;
+    double cost;
+    unsigned char *data;
+    size_t position;
+    unsigned long long low;
+    unsigned long range;
+    unsigned long code;
+    unsigned char cache;
+    long pending;
+} Coder;
+
+void startEncoder(Coder *coder, unsigned char *data);
+void finishEncoder(Coder *coder);
+void startDecoder(Coder *coder, unsigned char *data);
+double bitCost(unsigned short probability, int bit);
+int codeBit(Coder *coder, unsigned short *probability, int bit);
+int validImageSide(long side);
 
 #endif

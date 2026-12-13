@@ -12,18 +12,17 @@
 #include "lib/btc/decoder.h"
 #include "lib/btc/encoder.h"
 #include "lib/btc/evaluator.h"
+#include "lib/btc/bitstream.h"
 #include "lib/dir/dir.h"
 #include "lib/dir/ttime.h"
-#include "lib/pgm/filters.h"
 #include "lib/pgm/pgm.h"
 
-#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 typedef struct {
-    int blockWidth;
+    double targetBpp;
     int processedCount;
     int failedCount;
     double mseSum;
@@ -31,16 +30,6 @@ typedef struct {
     double bppSum;
     double maximumBpp;
 } BatchMetrics;
-
-int parseBlockWidth(const char *text, int *blockWidth) {
-    char *end = NULL;
-    long value = strtol(text, &end, 10);
-    if (text[0] == '\0' || *end != '\0' || value <= 0 || value > INT_MAX) {
-        return 0;
-    }
-    *blockWidth = (int)value;
-    return 1;
-}
 
 int initializeResultsCSV(void) {
     FILE *file = fopen("resultados.csv", "w");
@@ -79,8 +68,6 @@ void processImage(char *inputPath, const char *filename, void *context) {
     BatchMetrics *metrics = context;
     struct pgm inputImage = {0};
     struct pgm reconstructedImage = {0};
-    BitStream bitStream = {0};
-    int *bitmap = NULL;
     char bitstreamPath[4096];
     char reconstructedPath[4096];
     int succeeded = 0;
@@ -92,47 +79,20 @@ void processImage(char *inputPath, const char *filename, void *context) {
     }
 
     readPGMImage(&inputImage, inputPath);
-    if (inputImage.mv <= 0 || inputImage.mv > 255) {
-        fprintf(stderr, "Imagem fora do intervalo PGM aceito: %s.\n", filename);
+    if (inputImage.c != inputImage.r || !validImageSide(inputImage.c) ||
+        inputImage.mv <= 0 || inputImage.mv > 255) {
+        fprintf(stderr, "Imagem fora do padrão aceito: %s.\n", filename);
         goto cleanup;
     }
 
-    bitmap = bitMap(inputImage.pData, inputImage.c, inputImage.r,
-                    metrics->blockWidth);
-    if (bitmap == NULL) {
-        fprintf(stderr,
-                "Imagem ou bloco fora do padrão permitido: %s.\n", filename);
-        goto cleanup;
-    }
-
-    if (!saveBitStream(bitstreamPath, inputImage.pData, bitmap,
-                       inputImage.c, inputImage.r, metrics->blockWidth)) {
+    if (!saveBitStream(bitstreamPath, inputImage.pData, inputImage.c,
+                       metrics->targetBpp)) {
         fprintf(stderr, "Não foi possível salvar o bitstream de %s.\n", filename);
         goto cleanup;
     }
 
-    if (!readBitStream(bitstreamPath, &bitStream)) {
-        fprintf(stderr, "Não foi possível ler o bitstream de %s.\n", filename);
-        goto cleanup;
-    }
-
-    if (!decodeBitStream(&bitStream, &reconstructedImage)) {
+    if (!decodeFile(bitstreamPath, &reconstructedImage)) {
         fprintf(stderr, "Não foi possível reconstruir %s.\n", filename);
-        goto cleanup;
-    }
-
-    int gaussianStrength;
-    int useSharpening;
-    if (!chooseAdaptiveFilters(&inputImage, &reconstructedImage,
-                               &gaussianStrength, &useSharpening)) {
-        fprintf(stderr, "Não foi possível escolher filtros para %s.\n", filename);
-        goto cleanup;
-    }
-
-    if (!setBitStreamFilterFlags(bitstreamPath, metrics->blockWidth,
-                                 gaussianStrength == 7, useSharpening)) {
-        fprintf(stderr, "Não foi possível salvar os filtros de %s no bitstream.\n",
-                filename);
         goto cleanup;
     }
 
@@ -148,8 +108,7 @@ void processImage(char *inputPath, const char *filename, void *context) {
     }
 
     if (!appendResultsCSV("resultados.csv", filename, inputImage.c, inputImage.r,
-                          bytes, bpp, mse, psnr, metrics->blockWidth,
-                          gaussianStrength, useSharpening)) {
+                          bytes, bpp, mse, psnr)) {
         fprintf(stderr, "Não foi possível registrar métricas para %s.\n", filename);
         goto cleanup;
     }
@@ -169,17 +128,15 @@ cleanup:
     if (!succeeded) {
         ++metrics->failedCount;
     }
-    free(bitmap);
     free(inputImage.pData);
     free(reconstructedImage.pData);
-    freeBitStream(&bitStream);
 }
 
 int main(int argc, char *argv[]) {
-    int blockWidth;
-    const char *imageDirectory = argc == 3 ? argv[2] : "pgm_images";
-    if ((argc != 2 && argc != 3) || !parseBlockWidth(argv[1], &blockWidth)) {
-        fprintf(stderr, "Uso: %s <larguraBloco> [pastaImagens]\n", argv[0]);
+    double targetBpp = argc > 1 ? atof(argv[1]) : 2.0;
+    const char *imageDirectory = argc > 2 ? argv[2] : "pgm_images";
+    if (argc > 3 || targetBpp < 0.3 || targetBpp > 8) {
+        fprintf(stderr, "Uso: %s [bpp] [pastaImagens]\n", argv[0]);
         return 1;
     }
 
@@ -188,7 +145,7 @@ int main(int argc, char *argv[]) {
     }
 
     BatchMetrics metrics = {0};
-    metrics.blockWidth = blockWidth;
+    metrics.targetBpp = targetBpp;
     Timer timer;
     startTimer(&timer);
 

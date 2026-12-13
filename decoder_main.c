@@ -10,48 +10,23 @@
  ************************************************************/
 
 #include "lib/btc/decoder.h"
-#include "lib/pgm/filters.h"
-#include "lib/pgm/pgm.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 
 int main(int argc, char *argv[]) {
-    BitStream stream = {0};
-    struct pgm image = {0};
-
     if (argc != 3) {
-        fprintf(stderr, "Uso: %s <entrada.bin> <saida.pgm>\n", argv[0]);
+        fprintf(stderr, "Uso: %s entrada.bin reconstruida.pgm\n", argv[0]);
         return 1;
     }
 
-    if (!readBitStream(argv[1], &stream)) {
-        fprintf(stderr, "Não foi possível ler o bitstream.\n");
-        return 1;
-    }
-
-    if (!decodeBitStream(&stream, &image)) {
-        fprintf(stderr, "Não foi possível reconstruir a imagem.\n");
-        freeBitStream(&stream);
-        return 1;
-    }
-
-    int gaussianStrength = stream.gaussianLevel ? 7 : 5;
-    if (!smoothReconstructedImage(&image, gaussianStrength)) {
-        fprintf(stderr, "Não foi possível aplicar o filtro gaussiano.\n");
-        freeBitStream(&stream);
-        free(image.pData);
-        return 1;
-    }
-    if (stream.useSharpening && !sharpenReconstructedImage(&image)) {
-        fprintf(stderr, "Não foi possível aplicar o filtro de nitidez.\n");
-        freeBitStream(&stream);
-        free(image.pData);
+    struct pgm image = {0};
+    if (!decodeFile(argv[1], &image)) {
+        fprintf(stderr, "Bitstream invalido.\n");
         return 1;
     }
 
     writePGMImage(&image, argv[2]);
-    freeBitStream(&stream);
     free(image.pData);
     return 0;
 }

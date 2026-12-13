@@ -10,375 +10,246 @@
  ************************************************************/
 
 #include "encoder.h"
+#include "block.h"
 
-#include <limits.h>
-#include <stdint.h>
-#include <stdlib.h>
+#include <math.h>
 #include <stdio.h>
-
-int validBlock(int blockWidth, int imageWidth, int pixelCount,
-               const unsigned char *blockStart) {
-    if (blockStart == NULL || blockWidth <= 0 || imageWidth < blockWidth) {
-        return 0;
-    }
-    if (blockWidth > INT_MAX / blockWidth) {
-        return 0;
-    }
-    return pixelCount == blockWidth * blockWidth;
-}
-
-int validImageSide(int imageSide) {
-    return imageSide == 128 || imageSide == 256 ||
-           imageSide == 512 || imageSide == 1024;
-}
-
-int validEncoderBlockWidth(int blockWidth) {
-    return blockWidth >= 4 && (blockWidth & (blockWidth - 1)) == 0;
-}
-
-int validImage(const unsigned char *pixels, int imageWidth,
-               int imageHeight, int blockWidth) {
-    if (pixels == NULL || imageWidth <= 0 || imageHeight <= 0 || blockWidth <= 0) {
-        return 0;
-    }
-    if (imageWidth != imageHeight || !validImageSide(imageWidth) ||
-        !validEncoderBlockWidth(blockWidth) || blockWidth > imageWidth) {
-        return 0;
-    }
-    return 1;
-}
-
-
-double meanBlock(const unsigned char *pixels, int blockWidth, int imageWidth,
-                 int pixelCount, const unsigned char *blockStart) {
-    if (pixels == NULL || !validBlock(blockWidth, imageWidth, pixelCount,
-                                      blockStart)) {
-        return 0.0;
-    }
-
-    unsigned long long sum = 0;
-    const unsigned char *rowStart = blockStart;
-    for (int row = 0; row < blockWidth; ++row) {
-        for (int col = 0; col < blockWidth; ++col) {
-            sum += rowStart[col];
-        }
-        if (row + 1 < blockWidth) {
-            rowStart += imageWidth;
-        }
-    }
-
-    return (double)sum / pixelCount;
-}
-
-int bestBlockThreshold(const unsigned char *blockStart, int blockWidth,
-                       int imageWidth, int pixelCount) {
-    unsigned int histogram[256] = {0};
-    unsigned long long totalSum = 0;
-    unsigned long long totalSquaredSum = 0;
-
-    for (int row = 0; row < blockWidth; ++row) {
-        const unsigned char *pixelRow = blockStart + row * imageWidth;
-        for (int col = 0; col < blockWidth; ++col) {
-            unsigned int value = pixelRow[col];
-            ++histogram[value];
-            totalSum += value;
-            totalSquaredSum += value * value;
-        }
-    }
-
-    int bestThreshold = 0;
-    long long bestError = LLONG_MAX;
-    int lowCount = 0;
-    unsigned long long lowSum = 0;
-    unsigned long long lowSquaredSum = 0;
-
-    for (int threshold = 0; threshold <= 255; ++threshold) {
-        if (threshold > 0) {
-            unsigned int value = (unsigned int)(threshold - 1);
-            lowCount += (int)histogram[value];
-            lowSum += (unsigned long long)value * histogram[value];
-            lowSquaredSum += (unsigned long long)value * value * histogram[value];
-        }
-
-        int highCount = pixelCount - lowCount;
-        if (lowCount == 0 || highCount == 0) {
-            continue;
-        }
-
-        unsigned long long highSum = totalSum - lowSum;
-        unsigned long long highSquaredSum = totalSquaredSum - lowSquaredSum;
-        int lowTone = (int)((lowSum + lowCount / 2) / lowCount);
-        int highTone = (int)((highSum + highCount / 2) / highCount);
-
-        long long lowError = (long long)lowSquaredSum -
-            2LL * lowTone * (long long)lowSum +
-            (long long)lowCount * lowTone * lowTone;
-        long long highError = (long long)highSquaredSum -
-            2LL * highTone * (long long)highSum +
-            (long long)highCount * highTone * highTone;
-        long long error = lowError + highError;
-
-        if (error < bestError) {
-            bestError = error;
-            bestThreshold = threshold;
-        }
-    }
-
-    return bestThreshold;
-}
-
-int *bitMap(const unsigned char *pixels, int imageWidth, int imageHeight,
-            int blockWidth) {
-    if (!validImage(pixels, imageWidth, imageHeight, blockWidth)) {
-        return NULL;
-    }
-
-    int pixelCount = blockWidth * blockWidth;
-    int imagePixelCount = imageWidth * imageHeight;
-    int *bitmap = calloc((size_t)imagePixelCount, sizeof(*bitmap));
-    if (bitmap == NULL) {
-        return NULL;
-    }
-
-    for (int blockY = 0; blockY < imageHeight; blockY += blockWidth) {
-        for (int blockX = 0; blockX < imageWidth; blockX += blockWidth) {
-            const unsigned char *blockStart = pixels + blockY * imageWidth + blockX;
-            int threshold = bestBlockThreshold(blockStart, blockWidth,
-                                               imageWidth, pixelCount);
-
-            for (int row = 0; row < blockWidth; ++row) {
-                const unsigned char *pixelRow = blockStart + row * imageWidth;
-                int *bitmapRow = bitmap + (blockY + row) * imageWidth + blockX;
-                for (int col = 0; col < blockWidth; ++col) {
-                    bitmapRow[col] = pixelRow[col] >= threshold ? 1 : 0;
-                }
-            }
-        }
-    }
-
-    return bitmap;
-}
-
-
-int lowHighValues(const int *bitmap, int blockWidth, int imageWidth,
-                  int pixelCount, const unsigned char *blockStart,
-                  int *highValue, int *lowValue) {
-    if (bitmap == NULL || highValue == NULL || lowValue == NULL ||
-        !validBlock(blockWidth, imageWidth, pixelCount, blockStart)) {
-        return 0;
-    }
-
-    unsigned long long highSum = 0;
-    unsigned long long lowSum = 0;
-    int highCount = 0;
-
-    const unsigned char *pixelRow = blockStart;
-    const int *bitmapRow = bitmap;
-    for (int row = 0; row < blockWidth; ++row) {
-        for (int col = 0; col < blockWidth; ++col) {
-            if (bitmapRow[col] == 1) {
-                highSum += pixelRow[col];
-                ++highCount;
-            } else if (bitmapRow[col] == 0) {
-                lowSum += pixelRow[col];
-            } else {
-                return 0;
-            }
-        }
-        if (row + 1 < blockWidth) {
-            pixelRow += imageWidth;
-            bitmapRow += imageWidth;
-        }
-    }
-
-    if (highCount == 0 || highCount == pixelCount) {
-        unsigned long long sum = highSum + lowSum;
-        int mean = (int)((sum + pixelCount / 2) / pixelCount);
-        *highValue = mean;
-        *lowValue = mean;
-        return 1;
-    }
-
-    int lowCount = pixelCount - highCount;
-    *highValue = (int)((highSum + highCount / 2) / highCount);
-    *lowValue = (int)((lowSum + lowCount / 2) / lowCount);
-
-    return 1;
-}
-
-
-int writeUint32(FILE *file, uint32_t value) {
-    unsigned char bytes[4] = {
-        (unsigned char)(value & 0xff),
-        (unsigned char)((value >> 8) & 0xff),
-        (unsigned char)((value >> 16) & 0xff),
-        (unsigned char)((value >> 24) & 0xff)
-    };
-    return fwrite(bytes, 1, sizeof(bytes), file) == sizeof(bytes);
-}
-
-int writeBlockBitmap(FILE *file, const int *bitmap, int blockWidth,
-                     int imageWidth, int blockX, int blockY) {
-    unsigned char packedByte = 0;
-    int bitPosition = 0;
-
-    for (int row = 0; row < blockWidth; ++row) {
-        const int *mapPixel = bitmap + (blockY + row) * imageWidth + blockX;
-        for (int col = 0; col < blockWidth; ++col) {
-            packedByte |= (unsigned char)(mapPixel[col] << (7 - bitPosition));
-            ++bitPosition;
-            if (bitPosition == 8) {
-                if (fwrite(&packedByte, 1, 1, file) != 1) {
-                    return 0;
-                }
-                packedByte = 0;
-                bitPosition = 0;
-            }
-        }
-    }
-
-    return bitPosition == 0 || fwrite(&packedByte, 1, 1, file) == 1;
-}
-
+#include <stdlib.h>
+#include <string.h>
 
 typedef struct {
-    unsigned char byte;
-    int used;
-} BitWriter;
+    int split;
+    int x;
+    int y;
+    int size;
+    Leaf leaf;
+} Node;
 
-static int writeBit(FILE *file, BitWriter *writer, int bit) {
-    writer->byte |= (unsigned char)(bit << (7 - writer->used));
-    if (++writer->used == 8) {
-        if (fputc(writer->byte, file) == EOF) {
-            return 0;
+typedef struct {
+    Node *nodes;
+    int count;
+} Tree;
+
+static void fitTones(const Codec *codec, int x, int y, int size, int mode,
+                     double *low, double *high) {
+    const unsigned char *block = codec->original + y * codec->width + x;
+    double sum = 0;
+    int minimum = 255, maximum = 0;
+    for (int row = 0; row < size; row++)
+        for (int col = 0; col < size; col++) {
+            int value = block[row * codec->width + col];
+            sum += value;
+            if (value < minimum) minimum = value;
+            if (value > maximum) maximum = value;
         }
-        *writer = (BitWriter){0};
+    double mean = sum / (size * size);
+    *low = *high = mean;
+    if (mode == 0 || minimum == maximum)
+        return;
+
+    int steps = (1 << mode) - 1;
+    *low = minimum;
+    *high = maximum;
+    for (int iteration = 0; iteration < 6; iteration++) {
+        double aa = 0, ab = 0, bb = 0, av = 0, bv = 0;
+        for (int row = 0; row < size; row++)
+            for (int col = 0; col < size; col++) {
+                int value = block[row * codec->width + col];
+                int level;
+                if (iteration == 0 && steps == 1) {
+                    level = value >= mean;
+                } else {
+                    double position = *high > *low ? (value - *low) / (*high - *low) * steps : 0;
+                    level = (int)(position + 0.5);
+                    if (level < 0) level = 0;
+                    if (level > steps) level = steps;
+                }
+                double b = (double)level / steps, a = 1 - b;
+                aa += a * a;
+                ab += a * b;
+                bb += b * b;
+                av += a * value;
+                bv += b * value;
+            }
+        double determinant = aa * bb - ab * ab;
+        if (determinant < 1e-9) {
+            *low = *high = mean;
+            break;
+        }
+        *low = (av * bb - bv * ab) / determinant;
+        *high = (bv * aa - av * ab) / determinant;
     }
-    return 1;
 }
 
-static int writeBlock15(FILE *file, BitWriter *writer, const int *bitmapBlock,
-                        int blockWidth, int imageWidth, int high, int low) {
-  
-    int uniform = high == low;
-    int uniformBit = high != 0;
-    if (uniform) {
-        if (uniformBit) {
-            --low;
-        } else {
-            high = 1;
+static void prepareLeaf(const Codec *codec, int x, int y, int size, int mode, Leaf *leaf) {
+    double low, high;
+    fitTones(codec, x, y, size, mode, &low, &high);
+    int mean = (int)floor((low + high) / 2 + 0.5);
+    int range = (int)floor(high - low + 0.5);
+    int predicted = predictMean(codec, x, y, size);
+
+    *leaf = (Leaf){0};
+    leaf->mode = mode;
+    leaf->meanDelta = (int)lround((mean - predicted) / (double)MEAN_STEP);
+    leaf->diff = (range + DIFF_STEP / 2) / DIFF_STEP;
+    if (leaf->diff > MAX_DIFF) leaf->diff = MAX_DIFF;
+    if (mode > 0 && leaf->diff < 1) leaf->diff = 1;
+}
+
+static double blockError(const Codec *codec, int x, int y, int size) {
+    double error = 0;
+    for (int row = y; row < y + size; row++)
+        for (int col = x; col < x + size; col++) {
+            int position = row * codec->width + col;
+            int difference = codec->original[position] - codec->image[position];
+            error += (double)difference * difference;
+        }
+    return error;
+}
+
+static void copyBlock(unsigned char *target, int targetStride,
+                      const unsigned char *source, int sourceStride, int size) {
+    for (int row = 0; row < size; row++)
+        memcpy(target + row * targetStride, source + row * sourceStride, size);
+}
+
+static double chooseBlock(Codec *codec, Tree *tree, int x, int y, int size) {
+    int k = log2Side(size);
+    unsigned char *area = codec->image + y * codec->width + x;
+    Models start = codec->models, best = codec->models;
+    double startCost = codec->coder.cost, bestCost = 0, bestScore = 1e300;
+    Leaf bestLeaf;
+    unsigned char bestArea[ROOT_BLOCK * ROOT_BLOCK];
+    int base = tree->count;
+
+    for (int mode = 0; mode <= MAX_MODE; mode++) {
+        codec->models = start;
+        codec->coder.cost = startCost;
+        Leaf leaf;
+        if (size > MIN_BLOCK)
+            codeBit(&codec->coder, &codec->models.split[k], 0);
+        prepareLeaf(codec, x, y, size, mode, &leaf);
+        codeLeaf(codec, x, y, size, &leaf);
+        double score = blockError(codec, x, y, size) +
+                       codec->lambda * (codec->coder.cost - startCost);
+        if (score < bestScore) {
+            bestScore = score;
+            bestCost = codec->coder.cost;
+            best = codec->models;
+            bestLeaf = leaf;
+            copyBlock(bestArea, size, area, codec->width, size);
         }
     }
 
-    int invert = high < low;
-    if (invert) {
-        int temp = high;
-        high = low;
-        low = temp;
+    if (size > MIN_BLOCK) {
+        codec->models = start;
+        codec->coder.cost = startCost;
+        codeBit(&codec->coder, &codec->models.split[k], 1);
+        tree->nodes[base].split = 1;
+        tree->nodes[base].size = size;
+        tree->count = base + 1;
+        int half = size / 2;
+        double error = 0;
+        for (int i = 0; i < 4; i++)
+            error += chooseBlock(codec, tree, x + (i % 2) * half, y + (i / 2) * half, half);
+        if (error + codec->lambda * (codec->coder.cost - startCost) < bestScore)
+            return error;
     }
 
-    unsigned int index = (unsigned int)high * (high - 1) / 2 + low;
-    for (int i = 14; i >= 0; --i) {
-        if (!writeBit(file, writer, (index >> i) & 1)) {
-            return 0;
-        }
-    }
+    codec->models = best;
+    codec->coder.cost = bestCost;
+    tree->nodes[base] = (Node){0, x, y, size, bestLeaf};
+    tree->count = base + 1;
+    copyBlock(area, codec->width, bestArea, size, size);
+    return blockError(codec, x, y, size);
+}
 
-    for (int row = 0; row < blockWidth; ++row) {
-        const int *mapPixel = bitmapBlock + row * imageWidth;
-        for (int col = 0; col < blockWidth; ++col) {
-            int bit = uniform ? uniformBit : (mapPixel[col] ^ invert);
-            if (!writeBit(file, writer, bit)) {
-                return 0;
+static void emitNode(Codec *codec, Tree *tree, int *next) {
+    Node *node = &tree->nodes[(*next)++];
+    int k = log2Side(node->size);
+    if (node->split) {
+        codeBit(&codec->coder, &codec->models.split[k], 1);
+        for (int i = 0; i < 4; i++)
+            emitNode(codec, tree, next);
+        return;
+    }
+    if (node->size > MIN_BLOCK)
+        codeBit(&codec->coder, &codec->models.split[k], 0);
+    codeLeaf(codec, node->x, node->y, node->size, &node->leaf);
+}
+
+static size_t encodeImage(Codec *codec, Tree *tree, unsigned char *output) {
+    resetCodec(codec);
+    codec->coder = (Coder){0};
+    codec->coder.mode = ESTIMATE;
+    tree->count = 0;
+    for (int y = 0; y < codec->width; y += ROOT_BLOCK)
+        for (int x = 0; x < codec->width; x += ROOT_BLOCK)
+            chooseBlock(codec, tree, x, y, ROOT_BLOCK);
+
+    resetCodec(codec);
+    startEncoder(&codec->coder, output);
+    int next = 0;
+    while (next < tree->count)
+        emitNode(codec, tree, &next);
+    finishEncoder(&codec->coder);
+    return codec->coder.position;
+}
+
+static void putUint32(unsigned char *bytes, unsigned long value) {
+    for (int i = 0; i < 4; i++)
+        bytes[i] = (value >> (8 * i)) & 0xff;
+}
+
+int saveBitStream(const char *filename, const unsigned char *pixels, int width,
+                  double targetBpp) {
+    size_t pixelCount = (size_t)width * width;
+    long maxBytes = (long)(targetBpp * pixelCount / 8) - HEADER_SIZE;
+    Codec *codec = calloc(1, sizeof(*codec));
+    Tree tree = { malloc(pixelCount / 8 * sizeof(Node)), 0 };
+    unsigned char *image = malloc(pixelCount);
+    unsigned char *output = malloc(pixelCount * 4);
+    unsigned char *bestOutput = malloc(pixelCount * 4);
+    size_t bestLength = 0;
+    int success = 0;
+
+    if (codec && tree.nodes && image && output && bestOutput) {
+        codec->original = pixels;
+        codec->image = image;
+        codec->width = width;
+
+        double low = log(0.3), high = log(5000);
+        for (int iteration = 0; iteration < 10; iteration++) {
+            double middle = (low + high) / 2;
+            codec->lambda = exp(middle);
+            size_t length = encodeImage(codec, &tree, output);
+            if (length <= (size_t)maxBytes) {
+                high = middle;
+                bestLength = length;
+                memcpy(bestOutput, output, length);
+            } else {
+                low = middle;
             }
         }
-    }
-    return 1;
-}
 
+        unsigned char header[HEADER_SIZE] = {'A', 'M', 'B', '8'};
+        putUint32(header + 4, width);
+        putUint32(header + 8, width);
+        putUint32(header + 12, ROOT_BLOCK);
 
-int saveBitStream(const char *filename, const unsigned char *pixels,
-                  const int *bitmap, int imageWidth, int imageHeight,
-                  int blockWidth) {
-    if (filename == NULL || bitmap == NULL ||
-        !validImage(pixels, imageWidth, imageHeight, blockWidth)) {
-        return 0;
-    }
-
-    for (int i = 0; i < imageWidth * imageHeight; ++i) {
-        if (bitmap[i] != 0 && bitmap[i] != 1) {
-            return 0;
+        FILE *file = bestLength ? fopen(filename, "wb") : NULL;
+        if (file != NULL) {
+            success = fwrite(header, 1, HEADER_SIZE, file) == HEADER_SIZE &&
+                      fwrite(bestOutput, 1, bestLength, file) == bestLength;
+            if (fclose(file) != 0)
+                success = 0;
         }
     }
 
-    FILE *file = fopen(filename, "wb");
-    if (file == NULL) {
-        return 0;
-    }
-
-    BitWriter writer = {0}; 
-    const unsigned char magic[4] = {'A', 'M', 'B', '2'};
-    int success = fwrite(magic, 1, sizeof(magic), file) == sizeof(magic);
-    if (success) {
-        success = writeUint32(file, (uint32_t)imageWidth);
-    }
-    if (success) {
-        success = writeUint32(file, (uint32_t)imageHeight);
-    }
-    if (success) {
-        success = writeUint32(file, (uint32_t)blockWidth << 2);
-    }
-    int pixelCount = blockWidth * blockWidth;
-
-    for (int blockY = 0; success && blockY < imageHeight; blockY += blockWidth) {
-        for (int blockX = 0; success && blockX < imageWidth; blockX += blockWidth) {
-            const unsigned char *blockStart = pixels + blockY * imageWidth + blockX;
-            const int *bitmapBlock = bitmap + blockY * imageWidth + blockX;
-            int highValue;
-            int lowValue;
-
-            success = lowHighValues(bitmapBlock, blockWidth, imageWidth,
-                                    pixelCount, blockStart,
-                                    &highValue, &lowValue);
-            if (success) {
-               
-                success = writeBlock15(file, &writer, bitmapBlock, blockWidth,
-                                       imageWidth, highValue, lowValue);
-            }
-        }
-    }
-
-  
-    if (success && writer.used != 0) {
-        success = fputc(writer.byte, file) != EOF;
-    }
-
-    if (fclose(file) != 0) {
-        success = 0;
-    }
-    return success;
-}
-
-int setBitStreamFilterFlags(const char *filename, int blockWidth,
-                            int gaussianLevel, int useSharpening) {
-    if (filename == NULL || !validEncoderBlockWidth(blockWidth) ||
-        (gaussianLevel != 0 && gaussianLevel != 1) ||
-        (useSharpening != 0 && useSharpening != 1)) {
-        return 0;
-    }
-
-    FILE *file = fopen(filename, "r+b");
-    if (file == NULL) {
-        return 0;
-    }
-
-    uint32_t headerValue = ((uint32_t)blockWidth << 2) |
-                           (uint32_t)gaussianLevel |
-                           ((uint32_t)useSharpening << 1);
-    int success = fseek(file, 12, SEEK_SET) == 0 &&
-                  writeUint32(file, headerValue);
-    if (fclose(file) != 0) {
-        success = 0;
-    }
+    free(codec);
+    free(tree.nodes);
+    free(image);
+    free(output);
+    free(bestOutput);
     return success;
 }

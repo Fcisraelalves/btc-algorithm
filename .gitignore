@@ -8,10 +8,3 @@
 /encoder
 /decoder
 /avaliador
-/output/*
-!/output/compressed/
-/output/compressed/*
-!/output/compressed/.gitkeep
-!/output/reconstructed/
-/output/reconstructed/*
-!/output/reconstructed/.gitkeep

@@ -22,9 +22,6 @@ double calculateBPP(const char *bitstreamFilename, int imageWidth, int imageHeig
 
 long bitstreamFileSize(const char *bitstreamFilename);
 
-int appendResultsCSV(const char *csvFilename, const char *imageName,
-                     int imageWidth, int imageHeight, long bytes, double bpp,
-                     double mse, double psnr, int blockWidth,
-                     int gaussianStrength, int useSharpening);
+int appendResultsCSV(const char *csvFilename, const char *imageName, int imageWidth, int imageHeight, long bytes, double bpp, double mse, double psnr);
 
 #endif

@@ -1,109 +1,96 @@
-# Compressão de imagens por AMBTC
+# Compressão de imagens por truncamento de blocos (BTC)
 
-Trabalho final de Laboratório de Programação. O projeto implementa uma variante
-melhorada do AMBTC para imagens PGM. Para cada bloco, o encoder escolhe um
-limiar que minimiza o erro quadrático, calcula dois tons e grava o mapa de bits.
-O par de tons é representado por um índice de 15 bits. Após a decodificação,
-um filtro gaussiano e um filtro de nitidez são selecionados por imagem.
+Trabalho Final de Laboratório de Programação (04.505.23, 2026.2), IFCE Campus Maracanaú, Prof. Daniel Ferreira.
+
+## Equipe
+
+| Nome | Matrícula |
+|---|---|
+| Francisco Israel Alves Barbosa | 20261045050116 |
+| Yudi Bezerra Barbosa | 20261045050400 |
+| Natyellen França de Sousa | 20261045050264 |
+| Maria Clara Damasceno Sales Melo | 20261045050477 |
 
 ## Compilação
 
-Na raiz do projeto, execute:
+Requer GCC (testado com a versão 13.3.0) e `make`. Só usa a biblioteca padrão do C.
 
 ```sh
 make
 ```
 
-Isso compila os executáveis `encoder`, `decoder`, `avaliador` e `main`. O
-`main` processa em lote as imagens de uma pasta; os outros três programas podem
-ser executados separadamente.
-
-## Execução
-
-Codificar uma imagem. A largura do bloco é opcional e, se omitida, vale 4:
+## Execução em lote
 
 ```sh
-./encoder entrada.pgm saida.bin [larguraBloco]
+./main                    # categoria A (2,0 bpp) em pgm_images
+./main 1.0                # categoria B
+./main 2.0 outra_pasta
 ```
 
-Decodificar apenas a partir do bitstream:
+Os bitstreams ficam em `output/compressed` e as reconstruções em `output/reconstructed`. Cada execução reinicia o `resultados.csv`.
+
+## Execução individual
 
 ```sh
+./encoder entrada.pgm saida.bin [bpp]
 ./decoder saida.bin reconstruida.pgm
-```
-
-Avaliar uma imagem e acrescentar os resultados a `resultados.csv`:
-
-```sh
 ./avaliador entrada.pgm reconstruida.pgm saida.bin
 ```
 
-Para processar em lote os PGM de `pgm_images` com blocos 4 × 4:
+- `bpp` é a taxa máxima desejada, de 0,3 a 8. O padrão é 2,0.
+- As imagens devem ser PGM quadradas, com lado 128, 256, 512 ou 1024.
+- O avaliador acrescenta uma linha ao `resultados.csv`.
 
-```sh
-./main 4
-```
+## Como funciona
 
-Também é possível informar outra pasta de entrada:
+1. A imagem é dividida em blocos 16x16, que podem ser subdivididos em 8x8 e 4x4.
+2. Cada bloco usa 1, 2, 4 ou 8 tons. O encoder escolhe o modo e a divisão que minimizam `erro + lambda * bits`.
+3. Os tons são igualmente espaçados e ajustados por mínimos quadrados.
+4. A média de cada bloco é prevista pelos pixels vizinhos já codificados, e só a diferença é gravada.
+5. O mapa de níveis e os parâmetros passam por um codificador aritmético binário adaptativo, que usa os pixels vizinhos como contexto.
+6. O encoder faz uma busca binária em `lambda` para respeitar a taxa pedida.
 
-```sh
-./main 8 outra_pasta
-```
+O bitstream começa com um cabeçalho de 16 bytes (assinatura `AMB8`, largura, altura e tamanho do bloco raiz). O decoder não precisa de nenhuma outra informação.
 
-O lote grava bitstreams em `output/compressed`, reconstruções PGM em
-`output/reconstructed` e reinicia `resultados.csv` a cada execução. Essas
-pastas já fazem parte do repositório.
+## Organização
 
-As imagens aceitas são quadradas, com lados 128, 256, 512 ou 1024 pixels. A
-largura do bloco deve ser uma potência de 2, de 4 até o lado da imagem. O
-`maxval` do PGM deve estar entre 1 e 255.
+| Arquivo | Conteúdo |
+|---|---|
+| `encoder_main.c`, `decoder_main.c`, `avaliador_main.c` | programas de linha de comando |
+| `main.c` | processamento em lote |
+| `lib/dir` | leitura da pasta e tempo |
+| `lib/pgm` | leitura e escrita de PGM |
+| `lib/btc/bitstream` | codificador aritmético |
+| `lib/btc/block` | codificação de um bloco |
+| `lib/btc/encoder`, `lib/btc/decoder` | compressão e reconstrução |
+| `lib/btc/evaluator` | MSE, PSNR, bpp e CSV |
 
-## Seleção adaptativa dos filtros
+## Evolução dos resultados (39 imagens)
 
-O encoder testa quatro opções por imagem: gaussiano com intensidade 5/16 ou
-7/16, cada uma com a nitidez ligada ou desligada. Escolhe a opção com menor MSE
-em relação à imagem original e grava essa configuração nos bits de cabeçalho já
-reservados para a largura do bloco. Assim, o decoder recupera a mesma
-configuração sem aumentar o tamanho do bitstream.
-
-No lote atual de 39 imagens, com blocos 4 × 4, o PSNR médio calculado a partir
-das linhas de `resultados.csv` é 35,3510 dB (35,35 dB com duas casas). O bpp
-médio é 1,9385 e o bpp máximo é 1,9395, também calculados a partir do CSV.
-Todas as 39 imagens foram processadas sem falhas. Recalcule esses valores se o
-código ou os resultados forem alterados antes da entrega.
+| Versão | bpp máximo | PSNR médio (dB) |
+|---|---|---|
+| AMBTC básico 4x4 | 2,0020 | 33,16 (sem `ruler.512`, que dá PSNR infinito) |
+| Limiar por erro quadrático, tons em 15 bits e filtros | 1,9395 | 35,35 |
+| Blocos 16/8/4 com 1, 2 ou 4 tons | 2,0000 | 37,76 |
+| Até 8 tons e codificação aritmética (categoria A) | 1,8994 | 41,72 |
+| Alvo de 2,0 bpp (categoria A, versão atual) | 1,9998 | 42,11 |
 
 ## Declaração de uso de IA
 
-A equipe utilizou ferramentas de IA generativa como apoio ao desenvolvimento.
-As sugestões de código foram tratadas como propostas: foram adaptadas ao
-projeto, compiladas com `make` e verificadas por execução do lote. O lote atual
-processou 39 imagens sem falhas. Também foi conferido que encoder e decoder
-independentes produzem, para uma imagem de exemplo, o mesmo bitstream e a mesma
-reconstrução que o processamento em lote. A equipe continua responsável por
-entender, revisar e explicar todo o código entregue.
+### Ferramentas e finalidade
 
-### Ferramentas e contribuições
+- **Claude Sonnet 5.5 (Anthropic):** sugestão de melhorias, geração de código da versão atual, revisão em relação ao enunciado e redação deste README.
+- **ChatGPT/Codex (GPT-6):** esclarecimento do AMBTC, geração e refatoração de código em versões anteriores.
+- **Perplexity:** pesquisa sobre o AMBTC e possíveis melhorias.
+- **Seed 2.1:** refatorações e apoio a melhorias em versões anteriores.
 
-- **ChatGPT/Codex (modelo GPT-6):** usado para esclarecer o AMBTC e a
-  especificação, gerar e refatorar trechos do encoder, decoder, evaluator,
-  filtros e programas de linha de comando, investigar métricas e erros e
-  comparar alternativas de pós-processamento. Houve contribuição em
-  `lib/btc/encoder.c`, `lib/btc/decoder.c`, `lib/btc/evaluator.c`,
-  `lib/pgm/filters.c`, `main.c`, `encoder_main.c`, `decoder_main.c`,
-  `avaliador_main.c` e no `Makefile`.
-- **Perplexity:** usado para pesquisar o
-  AMBTC básico e possíveis melhorias.
-- **Claude:** usado como apoio para
-  compreender a manipulação de arquivos binários.
-- **Seed 2.1:** usado como agente para fazer refatorações e apoiar a
-  implementação de melhorias no algoritmo.
+### Arquivos com contribuição de IA
 
-A codificação combinatória de 15 bits para representar o par de tons foi
-trabalhada pela equipe com apoio do Codex na integração e nos ajustes. O código
-PGM original foi fornecido pelo professor e convertido para uso como módulo;
-as funções existentes de leitura e escrita PGM foram mantidas sem alteração de
-corpos ou assinaturas nesta versão. O módulo `lib/dir` foi implementado com
-base no código `lerDir`, disponibilizado pelo professor no Dropbox do projeto.
+`lib/btc/bitstream.*`, `lib/btc/block.*`, `lib/btc/encoder.*`, `lib/btc/decoder.*`, `lib/btc/evaluator.*`, `encoder_main.c`, `decoder_main.c`, `avaliador_main.c`, `main.c`, `Makefile` e este README.
+
+### Verificação
+
+O código foi compilado e executado nas 39 imagens, conferindo o bpp máximo e o PSNR médio a partir do `resultados.csv`.
 
 ### Exemplos de prompts utilizados
 
