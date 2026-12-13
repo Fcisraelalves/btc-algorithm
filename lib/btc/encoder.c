@@ -317,7 +317,7 @@ int saveBitStream(const char *filename, const unsigned char *pixels,
     }
 
     BitWriter writer = {0}; 
-    const unsigned char magic[4] = {'A', 'M', 'B', 'T'};
+    const unsigned char magic[4] = {'A', 'M', 'B', '2'};
     int success = fwrite(magic, 1, sizeof(magic), file) == sizeof(magic);
     if (success) {
         success = writeUint32(file, (uint32_t)imageWidth);
@@ -326,7 +326,7 @@ int saveBitStream(const char *filename, const unsigned char *pixels,
         success = writeUint32(file, (uint32_t)imageHeight);
     }
     if (success) {
-        success = writeUint32(file, (uint32_t)blockWidth);
+        success = writeUint32(file, (uint32_t)blockWidth << 2);
     }
     int pixelCount = blockWidth * blockWidth;
 
@@ -353,6 +353,30 @@ int saveBitStream(const char *filename, const unsigned char *pixels,
         success = fputc(writer.byte, file) != EOF;
     }
 
+    if (fclose(file) != 0) {
+        success = 0;
+    }
+    return success;
+}
+
+int setBitStreamFilterFlags(const char *filename, int blockWidth,
+                            int gaussianLevel, int useSharpening) {
+    if (filename == NULL || !validEncoderBlockWidth(blockWidth) ||
+        (gaussianLevel != 0 && gaussianLevel != 1) ||
+        (useSharpening != 0 && useSharpening != 1)) {
+        return 0;
+    }
+
+    FILE *file = fopen(filename, "r+b");
+    if (file == NULL) {
+        return 0;
+    }
+
+    uint32_t headerValue = ((uint32_t)blockWidth << 2) |
+                           (uint32_t)gaussianLevel |
+                           ((uint32_t)useSharpening << 1);
+    int success = fseek(file, 12, SEEK_SET) == 0 &&
+                  writeUint32(file, headerValue);
     if (fclose(file) != 0) {
         success = 0;
     }

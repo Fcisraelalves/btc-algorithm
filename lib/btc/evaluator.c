@@ -90,9 +90,12 @@ long bitstreamFileSize(const char *bitstreamFilename) {
 
 int appendResultsCSV(const char *csvFilename, const char *imageName,
                      int imageWidth, int imageHeight, long bytes, double bpp,
-                     double mse, double psnr, int blockWidth) {
+                     double mse, double psnr, int blockWidth,
+                     int gaussianStrength, int useSharpening) {
     if (csvFilename == NULL || imageName == NULL || imageWidth <= 0 ||
-        imageHeight <= 0 || bytes < 0 || blockWidth <= 0) {
+        imageHeight <= 0 || bytes < 0 || blockWidth <= 0 ||
+        (gaussianStrength != 5 && gaussianStrength != 7) ||
+        (useSharpening != 0 && useSharpening != 1)) {
         return 0;
     }
 
@@ -122,9 +125,9 @@ int appendResultsCSV(const char *csvFilename, const char *imageName,
     }
 
     int result = fprintf(file,
-                         "%s,%d,%d,%ld,%.4f,%.2f,%.2f,bloco=%d;par_tons=15bits;filtros=gaussiano+nitidez\n",
+                         "%s,%d,%d,%ld,%.4f,%.2f,%.2f,bloco=%d;par_tons=15bits;gaussiano=%d/16;nitidez=%d\n",
                          imageName, imageWidth, imageHeight, bytes, bpp, mse,
-                         psnr, blockWidth);
+                         psnr, blockWidth, gaussianStrength, useSharpening);
     int closeResult = fclose(file);
     return result >= 0 && closeResult == 0;
 }

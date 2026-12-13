@@ -36,9 +36,15 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
-    if (!smoothReconstructedImage(&image) ||
-        !sharpenReconstructedImage(&image)) {
-        fprintf(stderr, "Não foi possível filtrar a imagem reconstruída.\n");
+    int gaussianStrength = stream.gaussianLevel ? 7 : 5;
+    if (!smoothReconstructedImage(&image, gaussianStrength)) {
+        fprintf(stderr, "Não foi possível aplicar o filtro gaussiano.\n");
+        freeBitStream(&stream);
+        free(image.pData);
+        return 1;
+    }
+    if (stream.useSharpening && !sharpenReconstructedImage(&image)) {
+        fprintf(stderr, "Não foi possível aplicar o filtro de nitidez.\n");
         freeBitStream(&stream);
         free(image.pData);
         return 1;

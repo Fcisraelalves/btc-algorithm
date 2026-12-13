@@ -14,7 +14,9 @@
 
 #include "pgm.h"
 
-int smoothReconstructedImage(struct pgm *image);
+int smoothReconstructedImage(struct pgm *image, int gaussianStrength);
 int sharpenReconstructedImage(struct pgm *image);
+int chooseAdaptiveFilters(const struct pgm *original, struct pgm *reconstructed,
+                          int *gaussianStrength, int *useSharpening);
 
 #endif

@@ -121,14 +121,17 @@ void processImage(char *inputPath, const char *filename, void *context) {
         goto cleanup;
     }
 
-    if (!smoothReconstructedImage(&reconstructedImage)) {
-        fprintf(stderr, "Não foi possível suavizar a reconstrução de %s.\n",
-                filename);
+    int gaussianStrength;
+    int useSharpening;
+    if (!chooseAdaptiveFilters(&inputImage, &reconstructedImage,
+                               &gaussianStrength, &useSharpening)) {
+        fprintf(stderr, "Não foi possível escolher filtros para %s.\n", filename);
         goto cleanup;
     }
 
-    if (!sharpenReconstructedImage(&reconstructedImage)) {
-        fprintf(stderr, "Não foi possível aplicar nitidez à reconstrução de %s.\n",
+    if (!setBitStreamFilterFlags(bitstreamPath, metrics->blockWidth,
+                                 gaussianStrength == 7, useSharpening)) {
+        fprintf(stderr, "Não foi possível salvar os filtros de %s no bitstream.\n",
                 filename);
         goto cleanup;
     }
@@ -145,7 +148,8 @@ void processImage(char *inputPath, const char *filename, void *context) {
     }
 
     if (!appendResultsCSV("resultados.csv", filename, inputImage.c, inputImage.r,
-                          bytes, bpp, mse, psnr, metrics->blockWidth)) {
+                          bytes, bpp, mse, psnr, metrics->blockWidth,
+                          gaussianStrength, useSharpening)) {
         fprintf(stderr, "Não foi possível registrar métricas para %s.\n", filename);
         goto cleanup;
     }

@@ -164,20 +164,39 @@ int readBitStream(const char *filename, BitStream *stream) {
     }
 
     unsigned char magic[4];
-    const unsigned char expectedMagic[4] = {'A', 'M', 'B', 'T'};
+    const unsigned char legacyMagic[4] = {'A', 'M', 'B', 'T'};
+    const unsigned char oldFilterMagic[4] = {'A', 'M', 'B', '1'};
+    const unsigned char adaptiveMagic[4] = {'A', 'M', 'B', '2'};
     uint32_t width;
     uint32_t height;
-    uint32_t blockWidth;
+    uint32_t encodedBlockWidth;
     if (fread(magic, 1, sizeof(magic), file) != sizeof(magic) ||
-        memcmp(magic, expectedMagic, sizeof(magic)) != 0 ||
+        (memcmp(magic, legacyMagic, sizeof(magic)) != 0 &&
+         memcmp(magic, oldFilterMagic, sizeof(magic)) != 0 &&
+         memcmp(magic, adaptiveMagic, sizeof(magic)) != 0) ||
         !readUint32(file, &width) || !readUint32(file, &height) ||
-        !readUint32(file, &blockWidth)) {
+        !readUint32(file, &encodedBlockWidth)) {
         fclose(file);
         return 0;
     }
 
+    uint32_t blockWidth = encodedBlockWidth;
+    if (memcmp(magic, adaptiveMagic, sizeof(magic)) == 0) {
+        blockWidth = encodedBlockWidth >> 2;
+        stream->gaussianLevel = (int)(encodedBlockWidth & 1u);
+        stream->useSharpening = (int)((encodedBlockWidth >> 1) & 1u);
+    } else if (memcmp(magic, oldFilterMagic, sizeof(magic)) == 0) {
+        blockWidth = encodedBlockWidth >> 1;
+        stream->gaussianLevel = 0;
+        stream->useSharpening = (int)(encodedBlockWidth & 1u);
+    } else {
+        stream->gaussianLevel = 0;
+        stream->useSharpening = 1;
+    }
+
     if (!validDimensions(width, height, blockWidth)) {
         fclose(file);
+        *stream = (BitStream){0};
         return 0;
     }
 
@@ -225,6 +244,8 @@ int validBitStreamGeometry(const BitStream *stream) {
     if (stream == NULL || stream->blocks == NULL ||
         stream->imageWidth != stream->imageHeight ||
         !supportedImageSide((uint32_t)stream->imageWidth) ||
+        (stream->gaussianLevel != 0 && stream->gaussianLevel != 1) ||
+        (stream->useSharpening != 0 && stream->useSharpening != 1) ||
         stream->blockWidth < 4 ||
         !validDecoderBlockWidth((uint32_t)stream->blockWidth) ||
         stream->blockWidth > stream->imageWidth) {

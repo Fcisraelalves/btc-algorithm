@@ -11,11 +11,15 @@
 
 #include "filters.h"
 
+#include "../btc/evaluator.h"
+
+#include <float.h>
 #include <stdlib.h>
 #include <string.h>
 
-int smoothReconstructedImage(struct pgm *image) {
-    if (image == NULL || image->pData == NULL || image->c <= 0 || image->r <= 0) {
+int smoothReconstructedImage(struct pgm *image, int gaussianStrength) {
+    if (image == NULL || image->pData == NULL || image->c <= 0 || image->r <= 0 ||
+        (gaussianStrength != 5 && gaussianStrength != 7)) {
         return 0;
     }
 
@@ -47,7 +51,8 @@ int smoothReconstructedImage(struct pgm *image) {
             int gaussianValue = (weightedSum + 8) / 16;
             int originalValue = image->pData[index];
             if (abs(gaussianValue - originalValue) <= 48) {
-                originalValue = (22 * originalValue + 10 * gaussianValue + 16) / 32;
+                originalValue = ((16 - gaussianStrength) * originalValue +
+                                 gaussianStrength * gaussianValue + 8) / 16;
             }
             smoothed[index] = (unsigned char)originalValue;
         }
@@ -102,4 +107,78 @@ int sharpenReconstructedImage(struct pgm *image) {
     memcpy(image->pData, sharpened, pixelCount);
     free(sharpened);
     return 1;
+}
+
+int chooseAdaptiveFilters(const struct pgm *original, struct pgm *reconstructed,
+                          int *gaussianStrength, int *useSharpening) {
+    if (original == NULL || reconstructed == NULL || gaussianStrength == NULL ||
+        useSharpening == NULL || original->pData == NULL ||
+        reconstructed->pData == NULL || original->c != reconstructed->c ||
+        original->r != reconstructed->r || original->c <= 0 || original->r <= 0) {
+        return 0;
+    }
+
+    size_t pixelCount = (size_t)reconstructed->c * reconstructed->r;
+    unsigned char *originalReconstruction = malloc(pixelCount);
+    unsigned char *bestReconstruction = malloc(pixelCount);
+    if (originalReconstruction == NULL || bestReconstruction == NULL) {
+        free(originalReconstruction);
+        free(bestReconstruction);
+        return 0;
+    }
+
+    memcpy(originalReconstruction, reconstructed->pData, pixelCount);
+    double bestMSE = DBL_MAX;
+    int bestGaussianStrength = 5;
+    int bestSharpening = 0;
+    int foundResult = 0;
+
+    for (int gaussianLevel = 0; gaussianLevel <= 1; ++gaussianLevel) {
+        int currentGaussianStrength = gaussianLevel == 0 ? 5 : 7;
+        for (int sharpening = 0; sharpening <= 1; ++sharpening) {
+            memcpy(reconstructed->pData, originalReconstruction, pixelCount);
+
+            if (!smoothReconstructedImage(reconstructed,
+                                         currentGaussianStrength)) {
+                memcpy(reconstructed->pData, originalReconstruction, pixelCount);
+                free(originalReconstruction);
+                free(bestReconstruction);
+                return 0;
+            }
+            if (sharpening && !sharpenReconstructedImage(reconstructed)) {
+                memcpy(reconstructed->pData, originalReconstruction, pixelCount);
+                free(originalReconstruction);
+                free(bestReconstruction);
+                return 0;
+            }
+
+            double mse = calculateMSE(original, reconstructed);
+            if (mse < 0.0) {
+                memcpy(reconstructed->pData, originalReconstruction, pixelCount);
+                free(originalReconstruction);
+                free(bestReconstruction);
+                return 0;
+            }
+
+            if (mse < bestMSE) {
+                bestMSE = mse;
+                bestGaussianStrength = currentGaussianStrength;
+                bestSharpening = sharpening;
+                memcpy(bestReconstruction, reconstructed->pData, pixelCount);
+                foundResult = 1;
+            }
+        }
+    }
+
+    if (foundResult) {
+        memcpy(reconstructed->pData, bestReconstruction, pixelCount);
+        *gaussianStrength = bestGaussianStrength;
+        *useSharpening = bestSharpening;
+    } else {
+        memcpy(reconstructed->pData, originalReconstruction, pixelCount);
+    }
+
+    free(originalReconstruction);
+    free(bestReconstruction);
+    return foundResult;
 }

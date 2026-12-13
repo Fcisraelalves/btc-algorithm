@@ -10,6 +10,8 @@
  ************************************************************/
 
 #include "lib/btc/encoder.h"
+#include "lib/btc/decoder.h"
+#include "lib/pgm/filters.h"
 #include "lib/pgm/pgm.h"
 
 #include <limits.h>
@@ -29,8 +31,12 @@ int parseBlockWidth(const char *text, int *blockWidth) {
 
 int main(int argc, char *argv[]) {
     struct pgm image = {0};
+    struct pgm reconstructed = {0};
+    BitStream stream = {0};
     int blockWidth = 4;
     int *bitmap = NULL;
+    int gaussianStrength;
+    int useSharpening;
 
     if ((argc != 3 && argc != 4) ||
         (argc == 4 && !parseBlockWidth(argv[3], &blockWidth))) {
@@ -61,6 +67,29 @@ int main(int argc, char *argv[]) {
         return 1;
     }
 
+    if (!readBitStream(argv[2], &stream) ||
+        !decodeBitStream(&stream, &reconstructed)) {
+        fprintf(stderr, "Não foi possível reconstruir o bitstream temporário.\n");
+        freeBitStream(&stream);
+        free(bitmap);
+        free(image.pData);
+        return 1;
+    }
+
+    if (!chooseAdaptiveFilters(&image, &reconstructed,
+                               &gaussianStrength, &useSharpening) ||
+        !setBitStreamFilterFlags(argv[2], blockWidth,
+                                 gaussianStrength == 7, useSharpening)) {
+        fprintf(stderr, "Não foi possível escolher filtros para o bitstream.\n");
+        freeBitStream(&stream);
+        free(reconstructed.pData);
+        free(bitmap);
+        free(image.pData);
+        return 1;
+    }
+
+    freeBitStream(&stream);
+    free(reconstructed.pData);
     free(bitmap);
     free(image.pData);
     return 0;

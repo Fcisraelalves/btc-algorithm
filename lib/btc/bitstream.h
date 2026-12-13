@@ -22,6 +22,8 @@ typedef struct {
     int imageWidth;
     int imageHeight;
     int blockWidth;
+    int gaussianLevel;
+    int useSharpening;
     int blocksPerRow;
     int blocksPerColumn;
     BitStreamBlock *blocks;

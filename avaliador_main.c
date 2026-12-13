@@ -74,7 +74,8 @@ int main(int argc, char *argv[]) {
 
     if (!appendResultsCSV("resultados.csv", imageName,
                           original.c, original.r, bytes, bpp, mse, psnr,
-                          stream.blockWidth)) {
+                          stream.blockWidth, stream.gaussianLevel ? 7 : 5,
+                          stream.useSharpening)) {
         fprintf(stderr, "Não foi possível atualizar resultados.csv.\n");
         freeBitStream(&stream);
         free(original.pData);

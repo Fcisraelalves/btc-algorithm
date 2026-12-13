@@ -32,4 +32,7 @@ int saveBitStream(const char *filename, const unsigned char *pixels,
                   const int *bitmap, int imageWidth, int imageHeight,
                   int blockWidth);
 
+int setBitStreamFilterFlags(const char *filename, int blockWidth,
+                            int gaussianLevel, int useSharpening);
+
 #endif
