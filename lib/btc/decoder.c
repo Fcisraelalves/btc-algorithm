@@ -36,29 +36,92 @@ int validDimensions(uint32_t width, uint32_t height,
 }
 
 
-int readBlock(FILE *file, BitStreamBlock *block, int pixelCount) {
-    unsigned char tones[2];
-    if (fread(tones, 1, sizeof(tones), file) != sizeof(tones)) {
+typedef struct {
+    int byte;
+    int remaining;
+} BitReader;
+
+static int readBit(FILE *file, BitReader *reader) {
+    if (reader->remaining == 0) {
+        reader->byte = fgetc(file);
+        if (reader->byte == EOF) {
+            return EOF;
+        }
+        reader->remaining = 8;
+    }
+    return (reader->byte >> --reader->remaining) & 1;
+}
+
+static int readBlock15(FILE *file, BitReader *reader, BitStreamBlock *block,
+                     int pixelCount) {
+    unsigned int index = 0;
+    for (int i = 0; i < 15; ++i) {
+        int bit = readBit(file, reader);
+        if (bit == EOF) {
+            return 0;
+        }
+        index = (index << 1) | bit;
+    }
+    if (index >= 32640u) {
         return 0;
     }
 
-    block->highValue = tones[0];
-    block->lowValue = tones[1];
+ 
+    unsigned int left = 1, right = 255;
+    while (left < right) {
+        unsigned int mid = (left + right + 1) / 2;
+        if (mid * (mid - 1) / 2 <= index) {
+            left = mid;
+        } else {
+            right = mid - 1;
+        }
+    }
+    block->highValue = (unsigned char)left;
+    block->lowValue = (unsigned char)(index - left * (left - 1) / 2);
     block->bitmap = malloc((size_t)pixelCount * sizeof(*block->bitmap));
     if (block->bitmap == NULL) {
         return 0;
     }
 
-    unsigned char packedByte = 0;
     for (int i = 0; i < pixelCount; ++i) {
-        if (i % 8 == 0 && fread(&packedByte, 1, 1, file) != 1) {
+        block->bitmap[i] = readBit(file, reader);
+        if (block->bitmap[i] == EOF) {
             return 0;
         }
-        block->bitmap[i] = (packedByte >> (7 - i % 8)) & 1;
     }
-
     return 1;
 }
+
+int readBlock(FILE *file, BitStreamBlock *block, int pixelCount) {
+    if (!file || !block || pixelCount <= 0 || pixelCount > 1024 * 1024) {
+        return 0;
+    }
+    long pos = ftell(file);
+    if (pos < 0) {
+        return 0;
+    }
+    BitReader reader = {0};
+    if (pos > 16) {
+        
+        unsigned long long bits = (unsigned long long)(pos - 16) * 8;
+        unsigned int pending = bits % (15u + pixelCount);
+        if (pending > 7) {
+            return 0;
+        }
+        if (pending != 0) {
+            if (fseek(file, -1L, SEEK_CUR) != 0) {
+                return 0;
+            }
+            reader.byte = fgetc(file);
+            if (reader.byte == EOF) {
+                return 0;
+            }
+            reader.remaining = (int)pending;
+        }
+    }
+    return readBlock15(file, &reader, block, pixelCount);
+}
+
 
 
 void freeBitStream(BitStream *stream) {
@@ -128,14 +191,20 @@ int readBitStream(const char *filename, BitStream *stream) {
         return 0;
     }
 
+    BitReader reader = {0}; 
     for (int blockIndex = 0; blockIndex < blockCount; ++blockIndex) {
-        if (!readBlock(file, &stream->blocks[blockIndex], pixelCount)) {
+        if (!readBlock15(file, &reader, &stream->blocks[blockIndex], pixelCount)) { 
             fclose(file);
             freeBitStream(stream);
             return 0;
         }
     }
 
+    if (fgetc(file) != EOF || ferror(file)) {
+        fclose(file);
+        freeBitStream(stream);
+        return 0;
+    }
     fclose(file);
     return 1;
 }
