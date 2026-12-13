@@ -15,4 +15,3 @@
 !/output/reconstructed/
 /output/reconstructed/*
 !/output/reconstructed/.gitkeep
-/resultados.csv
