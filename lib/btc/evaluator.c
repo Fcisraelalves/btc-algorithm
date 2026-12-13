@@ -2,8 +2,7 @@
 #include <stdio.h>
 #include <math.h>
 
-double calculateMSE(const struct pgm *original, const struct pgm *reconstructed)
-{
+double calculateMSE(const struct pgm *original, const struct pgm *reconstructed) {
     if (original == NULL || reconstructed == NULL ||
         original->pData == NULL || reconstructed->pData == NULL ||
         original->c <= 0 || original->r <= 0 ||
@@ -12,20 +11,21 @@ double calculateMSE(const struct pgm *original, const struct pgm *reconstructed)
         return -1.0;
     }
 
-    size_t pixelCount = (size_t)original->c * (size_t)original->r;
     double squaredErrorSum = 0.0;
 
-    for (size_t i = 0; i < pixelCount; ++i)
-    {
-        int difference = (int)original->pData[i] - (int)reconstructed->pData[i];
-        squaredErrorSum += (double)difference * difference;
+    for (int row = 0; row < original->r; ++row) {
+        for (int column = 0; column < original->c; ++column) {
+            int pixel = row * original->c + column;
+            int difference = (int)original->pData[pixel] -
+                             (int)reconstructed->pData[pixel];
+            squaredErrorSum += (double)difference * difference;
+        }
     }
 
-    return squaredErrorSum / (double)pixelCount;
+    return squaredErrorSum / ((double)original->c * original->r);
 }
 
-double calculatePSNR(double mse)
-{
+double calculatePSNR(double mse) {
     if (mse < 0.0 || isnan(mse))
     {
         return -1.0;
@@ -38,8 +38,7 @@ double calculatePSNR(double mse)
     return 10.0 * log10((255.0 * 255.0) / mse);
 }
 
-double calculateBPP(const char *bitstreamFilename, int imageWidth, int imageHeight)
-{
+double calculateBPP(const char *bitstreamFilename, int imageWidth, int imageHeight) {
     if (bitstreamFilename == NULL || imageWidth <= 0 || imageHeight <= 0)
     {
         return -1.0;
@@ -55,8 +54,7 @@ double calculateBPP(const char *bitstreamFilename, int imageWidth, int imageHeig
     return 8.0 * (double)fileSize / pixelCount;
 }
 
-long bitstreamFileSize(const char *bitstreamFilename)
-{
+long bitstreamFileSize(const char *bitstreamFilename) {
     if (bitstreamFilename == NULL)
     {
         return -1L;
@@ -79,10 +77,11 @@ long bitstreamFileSize(const char *bitstreamFilename)
     return fileSize;
 }
 
-int appendResultsCSV(const char *csvFilename, const char *imageName, int imageWidth, int imageHeight, long bytes, double bpp, double mse, double psnr, int blockWidth)
-{
-    if (csvFilename == NULL || imageName == NULL || imageWidth <= 0 ||  imageHeight <= 0 || bytes < 0 || blockWidth <= 0)
-    {
+int appendResultsCSV(const char *csvFilename, const char *imageName,
+                     int imageWidth, int imageHeight, long bytes, double bpp,
+                     double mse, double psnr, int blockWidth) {
+    if (csvFilename == NULL || imageName == NULL || imageWidth <= 0 ||
+        imageHeight <= 0 || bytes < 0 || blockWidth <= 0) {
         return 0;
     }
 
@@ -111,7 +110,10 @@ int appendResultsCSV(const char *csvFilename, const char *imageName, int imageWi
         return 0;
     }
 
-    int result = fprintf(file, "%s,%d,%d,%ld,%.4f,%.2f,%.2f,bloco=%d;bits=8\n", imageName, imageWidth, imageHeight, bytes, bpp, mse, psnr, blockWidth);
+    int result = fprintf(file,
+                         "%s,%d,%d,%ld,%.4f,%.2f,%.2f,bloco=%d;bits=8\n",
+                         imageName, imageWidth, imageHeight, bytes, bpp, mse,
+                         psnr, blockWidth);
     int closeResult = fclose(file);
     return result >= 0 && closeResult == 0;
 }
