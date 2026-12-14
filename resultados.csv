@@ -4,7 +4,6 @@ imagem,largura,altura,bytes,bpp,mse,psnr,parametros
 4.1.03.pgm,256,256,16338,1.9944,1.30,47.00,blocos=16-4;tons=1-2-4-8;aritmetica
 7.1.08.pgm,512,512,65350,1.9943,2.83,43.61,blocos=16-4;tons=1-2-4-8;aritmetica
 7.1.10.pgm,512,512,65234,1.9908,4.56,41.55,blocos=16-4;tons=1-2-4-8;aritmetica
-ruler.512.pgm,512,512,6476,0.1976,1.08,47.78,blocos=16-4;tons=1-2-4-8;aritmetica
 boat.512.pgm,512,512,65386,1.9954,6.13,40.26,blocos=16-4;tons=1-2-4-8;aritmetica
 4.2.03.pgm,512,512,65308,1.9930,24.80,34.19,blocos=16-4;tons=1-2-4-8;aritmetica
 7.1.03.pgm,512,512,65376,1.9951,5.03,41.12,blocos=16-4;tons=1-2-4-8;aritmetica
@@ -22,7 +21,6 @@ boat.512.pgm,512,512,65386,1.9954,6.13,40.26,blocos=16-4;tons=1-2-4-8;aritmetica
 7.2.01.pgm,1024,1024,261981,1.9988,2.77,43.70,blocos=16-4;tons=1-2-4-8;aritmetica
 4.1.01.pgm,256,256,16323,1.9926,2.96,43.42,blocos=16-4;tons=1-2-4-8;aritmetica
 4.1.04.pgm,256,256,16328,1.9932,2.51,44.14,blocos=16-4;tons=1-2-4-8;aritmetica
-gray21.512.pgm,512,512,1359,0.0415,0.05,61.07,blocos=16-4;tons=1-2-4-8;aritmetica
 5.3.02.pgm,1024,1024,261524,1.9953,9.78,38.23,blocos=16-4;tons=1-2-4-8;aritmetica
 5.3.01.pgm,1024,1024,261523,1.9953,5.15,41.01,blocos=16-4;tons=1-2-4-8;aritmetica
 5.1.10.pgm,256,256,16347,1.9955,22.06,34.70,blocos=16-4;tons=1-2-4-8;aritmetica
