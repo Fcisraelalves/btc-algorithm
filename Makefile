@@ -1,21 +1,37 @@
+CC = gcc
+LDLIBS = -lm
+
 .PHONY: all clean run
 
 all: main encoder decoder avaliador
 
-main: main.c lib/btc/encoder.c lib/btc/decoder.c lib/btc/bitstream.c lib/btc/block.c lib/btc/evaluator.c lib/pgm/pgm.c lib/dir/read.c lib/dir/ttime.c lib/btc/encoder.h lib/btc/decoder.h lib/btc/bitstream.h lib/btc/block.h lib/btc/evaluator.h lib/pgm/pgm.h lib/dir/dir.h lib/dir/ttime.h
-	gcc main.c lib/btc/encoder.c lib/btc/decoder.c lib/btc/bitstream.c lib/btc/block.c lib/btc/evaluator.c lib/pgm/pgm.c lib/dir/read.c lib/dir/ttime.c -o main -lm
+MAIN_OBJS = main.o lib/btc/encoder.o lib/btc/decoder.o lib/btc/bitstream.o lib/btc/block.o lib/btc/evaluator.o lib/pgm/pgm.o lib/dir/read.o lib/dir/ttime.o
 
-encoder: encoder_main.c lib/btc/encoder.c lib/btc/bitstream.c lib/btc/block.c lib/pgm/pgm.c lib/btc/encoder.h lib/btc/bitstream.h lib/btc/block.h lib/pgm/pgm.h
-	gcc encoder_main.c lib/btc/encoder.c lib/btc/bitstream.c lib/btc/block.c lib/pgm/pgm.c -o encoder -lm
+ENCODER_OBJS = encoder_main.o lib/btc/encoder.o lib/btc/bitstream.o lib/btc/block.o lib/pgm/pgm.o
 
-decoder: decoder_main.c lib/btc/decoder.c lib/btc/bitstream.c lib/btc/block.c lib/pgm/pgm.c lib/btc/decoder.h lib/btc/bitstream.h lib/btc/block.h lib/pgm/pgm.h
-	gcc decoder_main.c lib/btc/decoder.c lib/btc/bitstream.c lib/btc/block.c lib/pgm/pgm.c -o decoder -lm
+DECODER_OBJS = decoder_main.o lib/btc/decoder.o lib/btc/bitstream.o lib/btc/block.o lib/pgm/pgm.o
 
-avaliador: avaliador_main.c lib/btc/evaluator.c lib/pgm/pgm.c lib/btc/evaluator.h lib/pgm/pgm.h
-	gcc avaliador_main.c lib/btc/evaluator.c lib/pgm/pgm.c -o avaliador -lm
+AVALIADOR_OBJS = avaliador_main.o lib/btc/evaluator.o lib/pgm/pgm.o
+
+ALL_OBJS = $(sort $(MAIN_OBJS) $(ENCODER_OBJS) $(DECODER_OBJS) $(AVALIADOR_OBJS))
+
+main: $(MAIN_OBJS)
+	$(CC) $(MAIN_OBJS) -o $@ $(LDLIBS)
+
+encoder: $(ENCODER_OBJS)
+	$(CC) $(ENCODER_OBJS) -o $@ $(LDLIBS)
+
+decoder: $(DECODER_OBJS)
+	$(CC) $(DECODER_OBJS) -o $@ $(LDLIBS)
+
+avaliador: $(AVALIADOR_OBJS)
+	$(CC) $(AVALIADOR_OBJS) -o $@ $(LDLIBS)
+
+%.o: %.c
+	$(CC) -c $< -o $@
 
 clean:
-	rm -f main encoder decoder avaliador *.o
+	rm -f main encoder decoder avaliador $(ALL_OBJS)
 
 run: main
 	./main 2 pgm_images
