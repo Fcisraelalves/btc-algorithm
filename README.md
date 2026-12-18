@@ -65,15 +65,15 @@ O bitstream começa com um cabeçalho de 16 bytes (assinatura `AMB8`, largura, a
 | `lib/btc/encoder`, `lib/btc/decoder` | compressão e reconstrução |
 | `lib/btc/evaluator` | MSE, PSNR, bpp e CSV |
 
-## Evolução dos resultados (39 imagens)
+## Evolução dos resultados (37 imagens)
 
 | Versão | bpp máximo | PSNR médio (dB) |
 |---|---|---|
-| AMBTC básico 4x4 | 2,0020 | 33,16 (sem `ruler.512`, que dá PSNR infinito) |
-| Limiar por erro quadrático, tons em 15 bits e filtros | 1,9395 | 35,35 |
-| Blocos 16/8/4 com 1, 2 ou 4 tons | 2,0000 | 37,76 |
-| Até 8 tons e codificação aritmética (categoria A) | 1,8994 | 41,72 |
-| Alvo de 2,0 bpp (categoria A, versão atual) | 1,9998 | 42,11 |
+| AMBTC básico 4x4 (medido com 39 imagens) | 2,0020 | 33,16 (sem `ruler.512`, que dá PSNR infinito) |
+| Limiar por erro quadrático, tons em 15 bits e filtros (medido com 39 imagens) | 1,9395 | 35,35 |
+| Blocos 16/8/4 com 1, 2 ou 4 tons (medido com 39 imagens) | 2,0000 | 37,76 |
+| Até 8 tons e codificação aritmética (categoria A, medido com 39 imagens) | 1,8994 | 41,72 |
+| Alvo de 2,0 bpp (categoria A, versão atual) | 1,9998 | 41,45 |
 
 ## Declaração de uso de IA
 
