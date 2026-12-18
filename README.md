@@ -19,6 +19,8 @@ Requer GCC (testado com a versão 13.3.0) e `make`. Só usa a biblioteca padrão
 make
 ```
 
+Cada `.c` é compilado em um `.o` (regra de padrão com `-c`) e depois ligado nos executáveis `main`, `encoder`, `decoder` e `avaliador`. `make all` (o alvo padrão) compila os quatro; `make clean` apaga os `.o` e os executáveis; `make run` compila o `main` e roda o lote em `pgm_images` com 2,0 bpp.
+
 ## Execução em lote
 
 ```sh
@@ -92,7 +94,14 @@ O commit `0c48880` ("versao-melhorada") tem mensagem vaga, mas é o ponto em que
 
 ### Verificação
 
-O código foi compilado e executado nas 39 imagens, conferindo o bpp máximo e o PSNR médio a partir do `resultados.csv`.
+Nesta versão foram conferidos de fato:
+
+- Compilação sem erros com `make clean && make` (um `.o` por `.c`).
+- `./main` reproduz o `resultados.csv`: 37 imagens, nenhuma falha, com bytes, bpp, MSE e PSNR idênticos por imagem à execução de referência.
+- Os 37 bitstreams em `output/compressed` são idênticos byte a byte aos de referência (conferidos com `cmp`).
+- bpp máximo = 1,9998 (≤ 2,0) e PSNR médio = 41,45 dB, calculados a partir do `resultados.csv`.
+- Tempo do lote: cerca de 213 s para as 37 imagens (≈5,8 s por imagem).
+- `encoder`, `decoder` e `avaliador` executados isoladamente em uma imagem geram o mesmo bitstream e a mesma linha de `resultados.csv` que o `./main`.
 
 ### Exemplos de prompts utilizados
 
