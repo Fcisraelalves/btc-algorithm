@@ -122,7 +122,7 @@ int appendResultsCSV(const char *csvFilename, const char *imageName, int imageWi
         return 0;
     }
 
-    int result = fprintf(file, "%s,%d,%d,%ld,%.4f,%.2f,%.2f,blocos=16-4;tons=1-2-4-8;aritmetica\n", imageName, imageWidth, imageHeight, bytes, bpp, mse, psnr);
+    int result = fprintf(file, "%s,%d,%d,%ld,%.4f,%.2f,%.2f,blocos=16-8-4;tons=1-2-4-8;aritmetica\n", imageName, imageWidth, imageHeight, bytes, bpp, mse, psnr);
     int closeResult = fclose(file);
     return result >= 0 && closeResult == 0;
 }
