@@ -67,13 +67,15 @@ O bitstream começa com um cabeçalho de 16 bytes (assinatura `AMB8`, largura, a
 
 ## Evolução dos resultados (37 imagens)
 
-| Versão | bpp máximo | PSNR médio (dB) |
-|---|---|---|
-| AMBTC básico 4x4 (medido com 39 imagens) | 2,0020 | 33,16 (sem `ruler.512`, que dá PSNR infinito) |
-| Limiar por erro quadrático, tons em 15 bits e filtros (medido com 39 imagens) | 1,9395 | 35,35 |
-| Blocos 16/8/4 com 1, 2 ou 4 tons (medido com 39 imagens) | 2,0000 | 37,76 |
-| Até 8 tons e codificação aritmética (categoria A, medido com 39 imagens) | 1,8994 | 41,72 |
-| Alvo de 2,0 bpp (categoria A, versão atual) | 1,9998 | 41,45 |
+O commit `0c48880` ("versao-melhorada") tem mensagem vaga, mas é o ponto em que o projeto é reestruturado: cria `lib/btc/block` (divisão 16x16/8x8/4x4 e modos de 1 a 8 tons), cria `lib/btc/bitstream` (codificador aritmético binário adaptativo com contexto dos vizinhos) e reescreve encoder e decoder em torno de `erro + lambda * bits`, removendo os filtros da versão anterior. O build foi depois ajustado em `bb29489` e `f96bdab`.
+
+| Versão | Commit | bpp máximo | PSNR médio (dB) | Descrição técnica |
+|---|---|---|---|---|
+| AMBTC básico 4x4 (medido com 39 imagens) | `5168e39` | 2,0020 | 33,16 (sem `ruler.512`, que dá PSNR infinito) | Blocos 4x4 com tons alto e baixo pela média e bitmap de níveis gravado no bitstream. |
+| Limiar por erro quadrático, tons em 15 bits e filtros (medido com 39 imagens) | `81cc3c9` | 1,9395 | 35,35 | Limiar do bloco pelo menor erro quadrático (`4d16a3b`), par de tons indexado em 15 bits (`40eef2d`) e filtros gaussiano/nitidez adaptativos por imagem (`81cc3c9`). |
+| Blocos 16/8/4 com 1, 2 ou 4 tons (medido com 39 imagens) | `0c48880` | 2,0000 | 37,76 | Divisão recursiva 16x16 → 8x8 → 4x4 e modos de 1, 2 ou 4 tons por bloco. |
+| Até 8 tons e codificação aritmética (categoria A, medido com 39 imagens) | `0c48880` | 1,8994 | 41,72 | Até 8 tons por bloco, previsão da média do bloco pelos vizinhos e codificador aritmético binário adaptativo. |
+| Alvo de 2,0 bpp (categoria A, versão atual) | `0c48880` | 1,9998 | 41,45 | Busca binária em `lambda` para respeitar a taxa alvo da categoria A. |
 
 ## Declaração de uso de IA
 
